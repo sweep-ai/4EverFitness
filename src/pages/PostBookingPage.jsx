@@ -12,32 +12,97 @@ const CONFIRM_PHONE_LABEL = '+1 (407) 426-3304';
 const EXCLUSIVE_URL = 'https://www.youtube.com/watch?v=-b4aXDAH5wk';
 const TOTAL_STEPS = 5;
 
-const PHOTO_TESTIMONIALS = [
+const GALLERY = [
   {
+    type: 'photo',
     name: 'Ili',
     src: '/transformations/Ili.jpg',
     copy: 'Lost 30lbs in only 12 weeks while working 12 hour shifts',
   },
+  { type: 'video', name: 'Jose', mediaId: 'wt50jhe7m0' },
   {
+    type: 'photo',
     name: 'Wendy',
     src: '/transformations/Wendy.jpg',
     copy: 'Lost 40+lbs in 24 weeks while working as a lawyer, mother, and business owner',
   },
+  { type: 'video', name: 'Armando', mediaId: 'ognd5z9jdn' },
   {
+    type: 'photo',
     name: 'Carolina',
     src: '/transformations/Testimonials/t-img-3479.webp',
     copy: 'Lost 10+ lbs in her first 4 weeks as an event coordinator',
   },
+  { type: 'video', name: 'Matthew', mediaId: 'nj4ab0me7f' },
+  {
+    type: 'photo',
+    name: 'Adriana',
+    src: '/transformations/Testimonials/t-dbe6.webp',
+    copy: '20lbs in 12 weeks',
+  },
+  { type: 'video', name: 'Rafa', mediaId: 'ps2vsxfiqz' },
+  {
+    type: 'photo',
+    name: 'Ashley',
+    src: '/transformations/Testimonials/Grey Minimalist Before After Beauty Instagram Post.jpeg',
+    copy: '20lbs in 12 weeks',
+  },
+  { type: 'video', name: 'Julian', mediaId: 'tll6v2b9vr' },
+  {
+    type: 'photo',
+    name: 'Maria',
+    src: '/transformations/Testimonials/8758D3B6-D79D-4AA6-9AF4-4C7DC66B62CF.JPG',
+    copy: '10lbs down in her first month',
+  },
+  { type: 'video', name: 'Carlos', mediaId: 'njeeh82o3b' },
 ];
 
-const TESTIMONIALS = [
-  { name: 'Jose', mediaId: 'wt50jhe7m0' },
-  { name: 'Armando', mediaId: 'ognd5z9jdn' },
-  { name: 'Matthew', mediaId: 'nj4ab0me7f' },
-  { name: 'Rafa', mediaId: 'ps2vsxfiqz' },
-  { name: 'Julian', mediaId: 'tll6v2b9vr' },
-  { name: 'Carlos', mediaId: 'njeeh82o3b' },
+const FAQS = [
+  {
+    q: 'I work long hours. Will I actually have time for this?',
+    a: 'Yes. The system is built for a real work week, not a life with free afternoons. Training is three 45-minute sessions a week, five to seven hours total, and nutrition is built around travel, client dinners, and days that get eaten by meetings. You do not need two hours a day. You need a plan that matches the hours you actually have.',
+  },
+  {
+    q: 'I have tried programs before and always fall off. Why would this be different?',
+    a: 'Most programs fail the first time your calendar changes. A crash diet that works for six weeks and unwinds on a work trip is not proof you cannot do this. It is proof the plan was not built to survive your actual week. 4EVERFIT is 1:1 coaching that adjusts as your schedule changes, with weekly check-ins, instead of a static PDF you are supposed to force your life around.',
+  },
+  {
+    q: 'Will I have to give up arroz, tortillas, and family dinners?',
+    a: 'No. Most plans tell you to cut carbs, skip the rice, and avoid tortillas, then fall apart the first Sunday at your mom\'s house. This system is built around your actual kitchen. You keep the foods you already eat. You learn how much and when. Family gatherings are part of the plan, not cheat days you have to recover from.',
+  },
+  {
+    q: 'Is this another crash diet or extreme cut?',
+    a: 'No. This is not a short restriction you white-knuckle and then regain. Training and nutrition are customized to you: protein-first, with real calorie and macro targets, so the system can hold up after the program ends. Extreme cuts drop weight fast and then raise appetite against you. That is the cycle we are replacing, not repeating.',
+  },
+  {
+    q: 'How much support do I actually get?',
+    a: 'Direct access to Andrew, weekly check-ins, and a plan that gets adjusted as your life changes. Not a chatbot. Not a support team you never talk to. Not a PDF you follow alone for six months and hope it worked. This is 1:1 coaching: custom training, custom nutrition, and real accountability.',
+  },
+  {
+    q: 'What happens on the strategy call?',
+    a: 'We walk through your schedule, your food, what you have already tried, and whether a system built around your actual week is the right next step. You will leave knowing how 4EVERFIT would run in your life, not with a generic pitch. Come with questions. This call is how we confirm the fit before you start.',
+  },
+  {
+    q: 'How fast will I see results?',
+    a: 'Most people start seeing results within the first couple of weeks. It depends on the person and their situation, but things move surprisingly fast when you have a truly personalized system and real accountability.',
+  },
 ];
+
+function FaqList() {
+  return (
+    <div className="faq-list">
+      {FAQS.map((item, i) => (
+        <details key={item.q} className="faq-item" open={i === FAQS.length - 1}>
+          <summary className="faq-q">
+            <span>{item.q}</span>
+            <span className="faq-toggle" aria-hidden="true" />
+          </summary>
+          <p className="faq-a">{item.a}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
 
 function Step({ n, title, children }) {
   return (
@@ -156,11 +221,9 @@ export default function PostBookingPage() {
           />
         </Step>
 
-        <Step n={3} title="Listen to common questions you may have">
-          <p className="step-lead">Watch this before the call so the most common questions are already handled.</p>
-          <div className="step-media">
-            <WistiaPlayer mediaId="qcwdzwgy45" aspect={1.7777777777777777} />
-          </div>
+        <Step n={3} title="Common questions you may have">
+          <p className="step-lead">Read these before the call so the most common questions are already handled.</p>
+          <FaqList />
         </Step>
 
         <Step n={4} title="How our process works">
@@ -173,19 +236,20 @@ export default function PostBookingPage() {
         <Step n={5} title="See what our clients are saying">
           <p className="step-lead">Real clients. Watch a few of these before you show up.</p>
           <div className="testimonial-grid">
-            {PHOTO_TESTIMONIALS.map((item) => (
-              <figure key={item.name} className="testimonial-card testimonial-card-photo">
-                <figcaption className="testimonial-name">{item.name}</figcaption>
-                <img src={item.src} alt={`${item.name} transformation`} />
-                <p className="testimonial-quote">{item.copy}</p>
-              </figure>
-            ))}
-            {TESTIMONIALS.map((item) => (
-              <figure key={item.mediaId} className="testimonial-card">
-                <figcaption className="testimonial-name">{item.name}</figcaption>
-                <WistiaPlayer mediaId={item.mediaId} aspect={0.5625} />
-              </figure>
-            ))}
+            {GALLERY.map((item) =>
+              item.type === 'photo' ? (
+                <figure key={item.name} className="testimonial-card testimonial-card-photo">
+                  <figcaption className="testimonial-name">{item.name}</figcaption>
+                  <img src={item.src} alt={`${item.name} transformation`} />
+                  <p className="testimonial-quote">{item.copy}</p>
+                </figure>
+              ) : (
+                <figure key={item.mediaId} className="testimonial-card">
+                  <figcaption className="testimonial-name">{item.name}</figcaption>
+                  <WistiaPlayer mediaId={item.mediaId} aspect={0.5625} />
+                </figure>
+              ),
+            )}
           </div>
         </Step>
 

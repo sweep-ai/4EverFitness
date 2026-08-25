@@ -877,6 +877,66 @@ wistia-player {
   margin: 0 auto;
 }
 
+.faq-list {
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-card);
+}
+
+.faq-item + .faq-item {
+  border-top: 1px solid var(--border);
+}
+
+.faq-q {
+  list-style: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  cursor: pointer;
+  padding: 1rem 1.05rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  color: #fff;
+}
+
+.faq-q::-webkit-details-marker,
+.faq-q::marker {
+  display: none;
+  content: '';
+}
+
+.faq-toggle {
+  flex-shrink: 0;
+  width: 1.15rem;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1;
+  color: #fff;
+}
+
+.faq-item .faq-toggle::before {
+  content: '+';
+}
+
+.faq-item[open] .faq-toggle::before {
+  content: '−';
+}
+
+.faq-a {
+  margin: 0;
+  padding: 0 1.05rem 1.1rem;
+  color: #d4d4d4;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
 .testimonial-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
