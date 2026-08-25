@@ -12,6 +12,24 @@ const CONFIRM_PHONE_LABEL = '+1 (407) 426-3304';
 const EXCLUSIVE_URL = 'https://www.youtube.com/watch?v=-b4aXDAH5wk';
 const TOTAL_STEPS = 5;
 
+const PHOTO_TESTIMONIALS = [
+  {
+    name: 'Ili',
+    src: '/transformations/Ili.jpg',
+    copy: 'Lost 30lbs in only 12 weeks while working 12 hour shifts',
+  },
+  {
+    name: 'Wendy',
+    src: '/transformations/Wendy.jpg',
+    copy: 'Lost 40+lbs in 24 weeks while working as a lawyer, mother, and business owner',
+  },
+  {
+    name: 'Carolina',
+    src: '/transformations/Testimonials/t-img-3479.webp',
+    copy: 'Lost 10+ lbs in her first 4 weeks as an event coordinator',
+  },
+];
+
 const TESTIMONIALS = [
   { name: 'Jose', mediaId: 'wt50jhe7m0' },
   { name: 'Armando', mediaId: 'ognd5z9jdn' },
@@ -148,13 +166,20 @@ export default function PostBookingPage() {
         <Step n={4} title="How our process works">
           <p className="step-lead">See how the 4EVERFIT system actually runs around a real work week.</p>
           <div className="step-media">
-            <WistiaPlayer mediaId="tfha9wtyjy" aspect={1.5434083601286173} />
+            <WistiaPlayer mediaId="k4322ib4km" aspect={1.5434083601286173} />
           </div>
         </Step>
 
         <Step n={5} title="See what our clients are saying">
           <p className="step-lead">Real clients. Watch a few of these before you show up.</p>
           <div className="testimonial-grid">
+            {PHOTO_TESTIMONIALS.map((item) => (
+              <figure key={item.name} className="testimonial-card testimonial-card-photo">
+                <figcaption className="testimonial-name">{item.name}</figcaption>
+                <img src={item.src} alt={`${item.name} transformation`} />
+                <p className="testimonial-quote">{item.copy}</p>
+              </figure>
+            ))}
             {TESTIMONIALS.map((item) => (
               <figure key={item.mediaId} className="testimonial-card">
                 <figcaption className="testimonial-name">{item.name}</figcaption>

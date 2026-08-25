@@ -898,6 +898,22 @@ wistia-player {
   margin: 0 0 0.65rem;
 }
 
+.testimonial-card-photo img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.testimonial-quote {
+  margin: 0.65rem 0 0;
+  color: #e5e5e5;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
 .bonus-block {
   text-align: center;
 }
