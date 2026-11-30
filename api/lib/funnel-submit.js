@@ -73,21 +73,49 @@ async function resolveLocationId(token, env) {
   return '';
 }
 
+const STAGES = {
+  optin: {
+    source: '4EverFitness VSL Opt-in',
+    tags: ['4everfitness', 'vsl-funnel', 'vsl-optin'],
+  },
+  application: {
+    source: '4EverFitness VSL Application',
+    tags: ['4everfitness', 'vsl-funnel', 'vsl-application'],
+  },
+};
+
+function stageConfig(fields) {
+  return STAGES[fields.stage] || STAGES.optin;
+}
+
+function stageTags(fields) {
+  const tags = [...stageConfig(fields).tags];
+  if (fields.stage === 'application') tags.push(fields.qualified ? 'qualified' : 'disqualified');
+  return tags;
+}
+
 function contactPayload(fields, locationId) {
   const { firstName, lastName } = splitName(fields.name);
-  const handle = String(fields.instagram || '').replace(/^@/, '');
   const payload = {
     firstName,
     lastName,
     name: fields.name,
     email: fields.email,
     phone: fields.phone,
-    source: '4EverFitness Quiz',
-    tags: ['4everfitness', 'quiz', 'qualified'],
-    website: handle ? `https://instagram.com/${handle}` : undefined,
+    source: stageConfig(fields).source,
   };
   if (locationId) payload.locationId = locationId;
   return payload;
+}
+
+/**
+ * Adds tags without replacing the ones already on the contact, so the
+ * application step keeps the opt-in tags that started the GHL workflows.
+ */
+async function addGhlTags(token, contactId, tags) {
+  if (!contactId || !tags.length) return { ok: false, error: 'No contact or tags' };
+  const res = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/${contactId}/tags`, { tags });
+  return { ok: res.ok, status: res.status, error: res.ok ? undefined : res.data?.message };
 }
 
 export async function createGhlContact(fields, env) {
@@ -102,21 +130,14 @@ export async function createGhlContact(fields, env) {
   if (locationId) {
     const upsert = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/upsert`, payload);
     if (upsert.ok) {
-      return {
-        ok: true,
-        contactId: upsert.data?.contact?.id || upsert.data?.id,
-        new: upsert.data?.new,
-        data: upsert.data,
-      };
+      const contactId = upsert.data?.contact?.id || upsert.data?.id;
+      const tags = await addGhlTags(token, contactId, stageTags(fields));
+      return { ok: true, contactId, new: upsert.data?.new, tags };
     }
 
-    const created = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/`, payload);
+    const created = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/`, { ...payload, tags: stageTags(fields) });
     if (created.ok) {
-      return {
-        ok: true,
-        contactId: created.data?.contact?.id || created.data?.id,
-        data: created.data,
-      };
+      return { ok: true, contactId: created.data?.contact?.id || created.data?.id };
     }
 
     return {
@@ -129,7 +150,7 @@ export async function createGhlContact(fields, env) {
   const v1 = await fetch(`${GHL_V1_BASE}/contacts/`, {
     method: 'POST',
     headers: jsonHeaders({ Authorization: `Bearer ${token}` }),
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, tags: stageTags(fields) }),
   });
   const v1Data = await readJson(v1);
   if (v1.ok) {
@@ -145,60 +166,52 @@ export async function createGhlContact(fields, env) {
   };
 }
 
+/**
+ * Server-side copy of the Sweep event + lead, as a backup for the browser call.
+ * Uses the same event name and idempotency key the browser sent, so Sweep dedupes.
+ */
 export async function submitSweep(fields, env) {
   const apiBase = (env.VITE_API_BASE_URL || 'https://api.sweepai.site').replace(/\/$/, '');
   const funnelId = env.VITE_FUNNEL_ID;
   if (!funnelId) return { ok: false, error: 'VITE_FUNNEL_ID is not configured' };
+  if (!fields.sweep_event || !fields.idempotency_key) return { ok: false, error: 'sweep_event missing' };
 
   const { firstName, lastName } = splitName(fields.name);
-  const eventName = env.VITE_EVT_FORM_SUBMIT || 'form_submit';
+  const contact = { email: fields.email, name: fields.name, phone: fields.phone };
+  const isApplication = fields.stage === 'application';
   const visitorId = fields.visitor_id || `visitor_${Date.now()}`;
   const sessionId = fields.session_id || `session_${Date.now()}`;
-  const contactMeta = {
-    form_id: 'root-quiz',
-    email: fields.email,
-    name: fields.name,
-    first_name: firstName,
-    last_name: lastName,
-    phone: fields.phone,
-    instagram: fields.instagram,
-    quiz_answers: fields.quiz_answers,
-    contact: {
-      email: fields.email,
-      name: fields.name,
-      phone: fields.phone,
-      instagram: fields.instagram,
-    },
-  };
 
   const eventBody = {
     funnel_id: funnelId,
-    event_name: eventName,
+    event_name: fields.sweep_event,
     visitor_id: visitorId,
     session_id: sessionId,
-    metadata: contactMeta,
+    metadata: {
+      form_id: fields.form_id,
+      ...contact,
+      first_name: firstName,
+      last_name: lastName,
+      contact,
+      ...(isApplication ? { quiz_answers: fields.quiz_answers, qualified: Boolean(fields.qualified) } : {}),
+    },
     event_timestamp: new Date().toISOString(),
-    idempotency_key: fields.idempotency_key || `${funnelId}_${eventName}_${sessionId}_root-quiz`,
+    idempotency_key: fields.idempotency_key,
   };
 
   const leadBody = {
     funnel_id: funnelId,
-    email: fields.email,
-    name: fields.name,
+    ...contact,
     first_name: firstName,
     last_name: lastName,
-    phone: fields.phone,
-    instagram: fields.instagram,
-    source: 'quiz',
-    funnel_step_reached: eventName,
-    quiz_answers: fields.quiz_answers,
-    notes: `Completed 4EverFitness PrimeShift quiz. Instagram: ${fields.instagram || 'n/a'}`,
+    source: isApplication ? 'vsl_application' : 'vsl_optin',
+    funnel_step_reached: fields.sweep_event,
+    ...(isApplication ? { quiz_answers: fields.quiz_answers } : {}),
     visitor_id: visitorId,
     session_id: sessionId,
   };
 
   const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
-
   const [eventRes, leadRes] = await Promise.all([
     fetch(`${apiBase}/funnels/events`, { method: 'POST', headers, body: JSON.stringify(eventBody) }),
     fetch(`${apiBase}/funnels/leads`, { method: 'POST', headers, body: JSON.stringify(leadBody) }),
@@ -206,33 +219,41 @@ export async function submitSweep(fields, env) {
 
   const eventData = await readJson(eventRes);
   const leadData = await readJson(leadRes);
-
   return {
     ok: eventRes.ok && leadRes.ok,
-    event: { status: eventRes.status, data: eventData },
-    lead: { status: leadRes.status, data: leadData },
+    event: { status: eventRes.status },
+    lead: { status: leadRes.status },
     error: eventRes.ok && leadRes.ok ? undefined : eventData.detail || leadData.detail || leadData.message,
   };
 }
 
-export async function handleQuizSubmit(fields, env, req = { headers: {} }) {
+const META_EVENTS = {
+  optin: { eventName: 'Lead', customData: { content_name: 'VSL opt-in' } },
+  application: { eventName: 'SubmitApplication', customData: { content_name: 'VSL application', status: 'qualified' } },
+};
+
+/** Opt-in → Lead; qualified application → SubmitApplication; DQ → no Meta event. */
+function metaEventFor(fields) {
+  if (fields.stage === 'application' && !fields.qualified) return null;
+  if (!fields.event_id) return null;
+  return META_EVENTS[fields.stage] || META_EVENTS.optin;
+}
+
+export async function handleFunnelSubmit(fields, env, req = { headers: {} }) {
+  const meta = metaEventFor(fields);
   const [sweep, ghl, capi] = await Promise.all([
-    submitSweep(fields, env),
-    createGhlContact(fields, env),
-    fields.event_id
+    submitSweep(fields, env).catch((err) => ({ ok: false, error: err.message })),
+    createGhlContact(fields, env).catch((err) => ({ ok: false, error: err.message })),
+    meta
       ? sendMetaCapi(env, req, {
-          eventName: 'Lead',
+          ...fields,
+          eventName: meta.eventName,
           eventId: fields.event_id,
           eventSourceUrl: fields.event_source_url,
-          customData: { content_name: 'PrimeShift quiz', status: 'qualified' },
-          ...fields,
-        })
-      : Promise.resolve({ ok: false, error: 'Lead event_id missing' }),
+          customData: meta.customData,
+        }).catch((err) => ({ ok: false, error: err.message }))
+      : Promise.resolve({ ok: false, skipped: true }),
   ]);
-  return {
-    ok: Boolean(sweep.ok),
-    sweep,
-    ghl,
-    capi,
-  };
+  // GHL is what triggers the dialer and follow-up, so it decides success.
+  return { ok: Boolean(ghl.ok || sweep.ok), sweep, ghl, capi };
 }

@@ -5,7 +5,7 @@ import Footer from '../components/Footer.jsx';
 import Header from '../components/Header.jsx';
 import ScrollingBanner from '../components/ScrollingBanner.jsx';
 import { getApplicant } from '../lib/applicant';
-import { dualFire, getLeadEventId, setScheduleEventId } from '../lib/meta';
+import { dualFire, setScheduleEventId } from '../lib/meta';
 import { getSessionId, getVisitorId, trackEvent } from '../lib/sweep';
 
 const BOOKING_VIEW = import.meta.env.VITE_EVT_BOOKING_VIEW || 'booking_page_view';
@@ -15,21 +15,8 @@ export default function BookingPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    // Lead now fires on the opt-in (stage 1); the booking page only tracks the view.
     trackEvent(BOOKING_VIEW, { page_id: 'booking' });
-    const applicant = getApplicant();
-    const leadEventId = getLeadEventId();
-    if (leadEventId) {
-      dualFire('Lead', {
-        eventId: leadEventId,
-        visitor_id: getVisitorId(),
-        email: applicant?.email,
-        phone: applicant?.phone,
-        first_name: applicant?.first_name,
-        last_name: applicant?.last_name,
-        pixelParams: { content_name: 'PrimeShift booking' },
-        customData: { content_name: 'PrimeShift booking' },
-      });
-    }
   }, []);
 
   const handleScheduled = useCallback(() => {

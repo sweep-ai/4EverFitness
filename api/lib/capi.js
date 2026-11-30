@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export const META_PIXEL_ID = '2648013695654097';
+export const META_PIXEL_ID = '1787753252453228';
 export const META_GRAPH_VERSION = 'v21.0';
 
 function sha256(value) {

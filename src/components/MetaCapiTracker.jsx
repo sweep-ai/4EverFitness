@@ -13,8 +13,9 @@ export default function MetaCapiTracker() {
     lastPath.current = pathname;
 
     const applicant = getApplicant();
-    const initialId =
-      pathname === '/' && typeof window !== 'undefined' ? window.__META_PV_ID : '';
+    // index.html already fired the first PageView (on whatever path loaded first);
+    // reuse its event ID so CAPI dedupes against it instead of double-counting.
+    const initialId = typeof window !== 'undefined' ? window.__META_PV_ID : '';
     if (typeof window !== 'undefined' && initialId) window.__META_PV_ID = undefined;
 
     dualFire('PageView', {

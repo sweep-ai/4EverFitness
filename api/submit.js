@@ -1,4 +1,4 @@
-import { handleQuizSubmit } from './lib/quiz-submit.js';
+import { handleFunnelSubmit } from './lib/funnel-submit.js';
 
 function send(res, status, body) {
   res.statusCode = status;
@@ -52,7 +52,7 @@ export default async function handler(req, res) {
       return;
     }
 
-    const result = await handleQuizSubmit(fields, process.env, req);
+    const result = await handleFunnelSubmit(fields, process.env, req);
     send(res, result.ok ? 200 : 502, result);
   } catch (err) {
     console.error('[submit] failed', err);

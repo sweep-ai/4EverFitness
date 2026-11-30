@@ -1,0 +1,169 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { drainQueue, trackEvent } from '../lib/sweep';
+import ApplicationForm from './ApplicationForm.jsx';
+import {
+  ClientStories,
+  CtaButton,
+  ExclusiveProgram,
+  FinalCta,
+  FounderManifesto,
+  FunnelLayout,
+  PageHero,
+  ProofStrip,
+  StickyCtaBar,
+  TransformationsSection,
+} from './components.jsx';
+import { EVENTS, FORM_IDS, videos } from './config';
+import {
+  branding,
+  clientStories,
+  menTestimonials,
+  optInCopy,
+  trainingCopy,
+  transformationsCopy,
+  womenTestimonials,
+} from './content';
+import { ContactConsent, ContactFields, toContactFields, useContactFields } from './forms.jsx';
+import { submitOptIn } from './submit';
+import VslPlayer from './VslPlayer.jsx';
+import './funnel.css';
+
+const OPTIN_TARGET = 'optin-form';
+const APPLY_TARGET = 'application-form';
+
+function useFunnelPageView(eventName, pageId, title) {
+  useEffect(() => {
+    trackEvent(eventName, { page_id: pageId });
+    void drainQueue();
+    if (title) document.title = title;
+  }, [eventName, pageId, title]);
+}
+
+function OptInForm() {
+  const navigate = useNavigate();
+  const state = useContactFields();
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    state.touchAll();
+    if (!state.validation.ok || submitting) return;
+    setSubmitting(true);
+    await submitOptIn(toContactFields(state.validation.values));
+    navigate('/training');
+  }
+
+  return (
+    <section id={OPTIN_TARGET} className="application-form funnel-optin" aria-labelledby="optin-form-title">
+      <div className="application-form-header">
+        <h2 id="optin-form-title" className="application-form-title">
+          <span className="application-form-title-emphasis">{optInCopy.formTitleEmphasis}</span>{' '}
+          {optInCopy.formTitle}
+        </h2>
+        <p className="application-form-subtitle">{optInCopy.formSubtitle}</p>
+      </div>
+      <form onSubmit={handleSubmit} noValidate data-form-id={FORM_IDS.optIn}>
+        <ContactFields idPrefix="optin" state={state} />
+        <div className="application-form-actions">
+          <button type="submit" className="application-form-next funnel-optin-submit" disabled={submitting}>
+            {submitting ? 'Unlocking...' : optInCopy.submitLabel}
+          </button>
+        </div>
+        <ContactConsent />
+        <p className="funnel-privacy">{optInCopy.privacyNote}</p>
+      </form>
+    </section>
+  );
+}
+
+/** Stage 1: short pre-VSL + opt-in. */
+export function OptInPage() {
+  useFunnelPageView(EVENTS.optInView, 'optin', '4EverFitness | Free Training');
+
+  return (
+    <FunnelLayout>
+      <main className="page-main">
+        <PageHero
+          headline={optInCopy.headline}
+          headlineHighlight={optInCopy.headlineHighlight}
+          headlineUnderline={optInCopy.headlineUnderline}
+          subhead={optInCopy.subhead}
+          mobilePhoto={branding.heroMobile}
+        >
+          <ProofStrip />
+        </PageHero>
+        <div className="container">
+          <button
+            type="button"
+            className="funnel-apply-above-video-btn"
+            onClick={() => document.getElementById(OPTIN_TARGET)?.scrollIntoView({ behavior: 'smooth' })}
+          >
+            Get Free Access
+          </button>
+          <VslPlayer
+            {...videos.preVsl}
+            onPlay={() => trackEvent(EVENTS.preVslPlay, { page_id: 'optin', video: 'pre_vsl' })}
+          />
+          <OptInForm />
+        </div>
+        <TransformationsSection copy={transformationsCopy} men={menTestimonials} women={womenTestimonials} />
+        <div className="container">
+          <CtaButton targetId={OPTIN_TARGET} label="Watch The Free Training" />
+        </div>
+        <StickyCtaBar targetId={OPTIN_TARGET} label="Get Free Access" />
+      </main>
+    </FunnelLayout>
+  );
+}
+
+/** Stage 2: full VSL + application → booking. */
+export function TrainingPage() {
+  useFunnelPageView(EVENTS.vslView, 'training', '4EverFitness | The Free Training');
+
+  return (
+    <FunnelLayout>
+      <main className="page-main">
+        <PageHero
+          headline={trainingCopy.headline}
+          headlineHighlight={trainingCopy.headlineHighlight}
+          headlineUnderline={trainingCopy.headlineUnderline}
+          subhead={trainingCopy.subhead}
+        >
+          <p className="funnel-unlocked">
+            <span className="funnel-unlocked-check" aria-hidden="true">
+              ✓
+            </span>
+            {trainingCopy.kicker}
+          </p>
+        </PageHero>
+        <div className="container">
+          <button
+            type="button"
+            className="funnel-apply-above-video-btn"
+            onClick={() => document.getElementById(APPLY_TARGET)?.scrollIntoView({ behavior: 'smooth' })}
+          >
+            Apply Now
+          </button>
+          <VslPlayer
+            {...videos.mainVsl}
+            onPlay={() => trackEvent(EVENTS.vslPlay, { page_id: 'training', video: 'main_vsl' })}
+            onHalf={() => trackEvent(EVENTS.vsl50, { page_id: 'training', video: 'main_vsl' })}
+            onComplete={() => trackEvent(EVENTS.vslComplete, { page_id: 'training', video: 'main_vsl' })}
+          />
+          <h2 className="funnel-eligibility-title">{trainingCopy.eligibilityTitle}</h2>
+          <ApplicationForm />
+        </div>
+        <TransformationsSection copy={transformationsCopy} men={menTestimonials} women={womenTestimonials}>
+          <ClientStories stories={clientStories} />
+        </TransformationsSection>
+        <ExclusiveProgram targetId={APPLY_TARGET} ctaLabel="Start Your Transformation" />
+        <FounderManifesto targetId={APPLY_TARGET} ctaLabel="Start Your Transformation" />
+        <div className="container">
+          <FinalCta targetId={APPLY_TARGET} ctaLabel="Start Your Transformation" />
+        </div>
+        <StickyCtaBar targetId={APPLY_TARGET} label="Apply Now" />
+      </main>
+    </FunnelLayout>
+  );
+}
