@@ -1,4 +1,4 @@
-const PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID || '2648013695654097';
+const PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID || '1787753252453228';
 const LEAD_KEY = 'meta_event_lead';
 const SCHEDULE_KEY = 'meta_event_schedule';
 const SENT_KEY = 'meta_capi_sent';

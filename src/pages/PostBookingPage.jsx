@@ -159,7 +159,7 @@ export default function PostBookingPage() {
       const tag = document.querySelector('meta[name="robots"]');
       if (tag && previous) tag.setAttribute('content', previous);
       else if (tag && !previous) tag.remove();
-      document.title = '4EverFitness | PrimeShift';
+      document.title = '4EverFitness | Free Training';
     };
   }, []);
 

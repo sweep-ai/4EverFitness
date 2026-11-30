@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { sendMetaCapi } from './api/lib/meta-capi.js';
-import { handleQuizSubmit } from './api/lib/quiz-submit.js';
+import { handleFunnelSubmit } from './api/lib/funnel-submit.js';
 
 function jsonResponse(res, status, body) {
   res.statusCode = status;
@@ -54,7 +54,7 @@ function apiPlugin(env) {
               jsonResponse(res, 400, { ok: false, error: 'name and email are required' });
               return;
             }
-            const result = await handleQuizSubmit(fields, env, req);
+            const result = await handleFunnelSubmit(fields, env, req);
             jsonResponse(res, result.ok ? 200 : 502, result);
             return;
           }
