@@ -1942,3 +1942,15 @@ a.funnel-logo {
     mask-image: linear-gradient(90deg, #000 55%, transparent 100%);
   }
 }
+
+/* Oswald sizing on desktop (reference uses the narrower Bebas Neue). */
+@media (min-width: 768px) {
+  .page-hero-headline {
+    font-size: clamp(2.1rem, 4.4vw, 3.25rem);
+    line-height: 1.06;
+  }
+
+  .page-hero-headline .page-hero-headline-emphasis {
+    font-size: 1.08em;
+  }
+}
