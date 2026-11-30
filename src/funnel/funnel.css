@@ -1910,6 +1910,7 @@ a.funnel-logo {
 .founder-manifesto-photo--wide {
   width: min(100%, 420px);
   filter: none;
+  border-radius: var(--radius-md);
 }
 
 .funnel .client-story-video {
@@ -1930,5 +1931,14 @@ a.funnel-logo {
 
   .page-hero-mobile-headline .page-hero-headline-emphasis {
     font-size: 1.08em;
+  }
+}
+
+@media (max-width: 767px) {
+  .page-hero-mobile-photo,
+  .page-hero-mobile-photo-tint,
+  .page-hero-mobile-photo-fade {
+    -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 55%, transparent 100%);
   }
 }

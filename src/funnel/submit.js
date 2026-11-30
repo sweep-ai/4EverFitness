@@ -3,8 +3,6 @@ import { capiBrowserContext, generateEventId, PIXEL_ID, persistEventId, trackPix
 import { FUNNEL_ID, getSessionId, getVisitorId, submitLead, trackEvent } from '../lib/sweep';
 import { EVENTS, FORM_IDS } from './config';
 
-const OPTIN_KEY = '4ef_optin_done';
-
 function withTimeout(promise, ms) {
   return Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve({ ok: false, timeout: true }), ms))]);
 }
@@ -37,14 +35,6 @@ function advancedMatching(contact) {
   });
 }
 
-export function hasOptedIn() {
-  try {
-    return sessionStorage.getItem(OPTIN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Stage 1: opt-in. Fires Sweep `optin_submit` + lead, Meta Lead (pixel + CAPI),
  * and creates the GHL contact (which starts the dialer / follow-up workflows).
@@ -55,11 +45,6 @@ export async function submitOptIn(contact) {
   const visitorId = getVisitorId();
 
   saveApplicant(contact);
-  try {
-    sessionStorage.setItem(OPTIN_KEY, '1');
-  } catch {
-    /* ignore */
-  }
 
   const idempotencyKey = `${FUNNEL_ID}_${EVENTS.optInSubmit}_${sessionId}_${FORM_IDS.optIn}`;
   trackEvent(EVENTS.optInSubmit, { form_id: FORM_IDS.optIn, ...contact, contact }, idempotencyKey);
