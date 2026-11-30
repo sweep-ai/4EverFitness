@@ -32,7 +32,8 @@ export const optInCopy = {
   subhead:
     'Built for Hispanics working 40+ hour weeks. Watch this short video, then unlock the free training↓',
   videoLabel: null,
-  formTitle: 'Get Instant Access To The Free Training',
+  formTitleEmphasis: 'Unlock',
+  formTitle: 'The Free Training Now',
   formSubtitle: 'The Tortilla Method · Free training · Instant access',
   submitLabel: 'Watch The Free Training',
   privacyNote: 'We respect your privacy. Your info is never shared or sold.',

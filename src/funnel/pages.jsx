@@ -58,7 +58,8 @@ function OptInForm() {
     <section id={OPTIN_TARGET} className="application-form funnel-optin" aria-labelledby="optin-form-title">
       <div className="application-form-header">
         <h2 id="optin-form-title" className="application-form-title">
-          <span className="application-form-title-emphasis">Free Training:</span> {optInCopy.formTitle}
+          <span className="application-form-title-emphasis">{optInCopy.formTitleEmphasis}</span>{' '}
+          {optInCopy.formTitle}
         </h2>
         <p className="application-form-subtitle">{optInCopy.formSubtitle}</p>
       </div>
