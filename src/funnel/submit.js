@@ -128,6 +128,25 @@ export async function submitApplication(contact, answers, { qualified }) {
   return withTimeout(work, 2500);
 }
 
+const PARTIAL_SENT_KEY = '4ef_optin_partial_sent';
+
+// Sweep counts step events per event, so log optin_partial once per session even
+// when the lead is updated twice (email, then phone).
+function trackPartialOnce() {
+  try {
+    if (sessionStorage.getItem(PARTIAL_SENT_KEY)) return;
+    sessionStorage.setItem(PARTIAL_SENT_KEY, '1');
+  } catch {
+    // Storage blocked: the idempotency key below still dedupes on the server.
+  }
+  const sessionId = getSessionId();
+  trackEvent(
+    EVENTS.optInPartial,
+    { form_id: FORM_IDS.optIn, partial: true },
+    `${FUNNEL_ID}_${EVENTS.optInPartial}_${sessionId}_${FORM_IDS.optIn}`
+  );
+}
+
 /**
  * Partial opt-in: someone typed a valid email or phone but hasn't submitted yet.
  * Goes to Sweep only (never GHL), so the dialer never calls an unsubmitted lead.
@@ -136,7 +155,7 @@ export async function submitApplication(contact, answers, { qualified }) {
 export function submitPartialOptIn(fields) {
   const { email, phone, name, first_name, last_name } = fields;
   if (!email && !phone) return;
-  trackEvent(EVENTS.optInPartial, { form_id: FORM_IDS.optIn, partial: true });
+  trackPartialOnce();
   void submitLead({
     ...(name ? { name, first_name, last_name } : {}),
     ...(email ? { email } : {}),
