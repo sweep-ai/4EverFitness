@@ -149,8 +149,10 @@ function trackPartialOnce() {
 
 /**
  * Partial opt-in: someone typed a valid email or phone but hasn't submitted yet.
- * Goes to Sweep only (never GHL), so the dialer never calls an unsubmitted lead.
- * The full submit later matches the same Sweep record by email/phone.
+ * Goes to Sweep only (never GHL or Meta), so the dialer never calls an unsubmitted
+ * lead and Meta only sees a Lead on submit. Flagged `partial` so Sweep keeps it out
+ * of opt-in counts and the lead digest; the full submit later matches the same Sweep
+ * record by email/phone and completes it.
  */
 export function submitPartialOptIn(fields) {
   const { email, phone, name, first_name, last_name } = fields;
@@ -164,6 +166,8 @@ export function submitPartialOptIn(fields) {
     session_id: getSessionId(),
     source: 'vsl_optin_partial',
     funnel_step_reached: EVENTS.optInPartial,
+    // Sweep stores it but doesn't count it as an opt-in until the form is submitted.
+    partial: true,
   });
 }
 
