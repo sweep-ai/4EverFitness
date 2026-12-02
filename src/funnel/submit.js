@@ -36,8 +36,8 @@ function advancedMatching(contact) {
 }
 
 /**
- * Stage 1: opt-in. Fires Sweep `optin_submit` + lead, Meta Lead (pixel + CAPI),
- * and creates the GHL contact (which starts the dialer / follow-up workflows).
+ * Stage 1: opt-in. Fires Sweep `optin_submit` + lead (browser only), Meta Lead
+ * (pixel + CAPI), and creates the GHL contact (which starts the dialer / follow-up).
  * Resolves within ~2.5s so the redirect to the training never hangs.
  */
 export async function submitOptIn(contact) {
@@ -65,8 +65,6 @@ export async function submitOptIn(contact) {
     postSubmit({
       stage: 'optin',
       form_id: FORM_IDS.optIn,
-      sweep_event: EVENTS.optInSubmit,
-      idempotency_key: idempotencyKey,
       ...contact,
       visitor_id: visitorId,
       session_id: sessionId,
@@ -118,8 +116,6 @@ export async function submitApplication(contact, answers, { qualified }) {
       stage: 'application',
       qualified,
       form_id: FORM_IDS.application,
-      sweep_event: qualified ? EVENTS.applicationSubmit : undefined,
-      idempotency_key: qualified ? idempotencyKey : undefined,
       ...contact,
       quiz_answers: answers,
       visitor_id: visitorId,
@@ -130,4 +126,64 @@ export async function submitApplication(contact, answers, { qualified }) {
   ]);
 
   return withTimeout(work, 2500);
+}
+
+const PARTIAL_SENT_KEY = '4ef_optin_partial_sent';
+
+// Sweep counts step events per event, so log optin_partial once per session even
+// when the lead is updated twice (email, then phone).
+function trackPartialOnce() {
+  try {
+    if (sessionStorage.getItem(PARTIAL_SENT_KEY)) return;
+    sessionStorage.setItem(PARTIAL_SENT_KEY, '1');
+  } catch {
+    // Storage blocked: the idempotency key below still dedupes on the server.
+  }
+  const sessionId = getSessionId();
+  trackEvent(
+    EVENTS.optInPartial,
+    { form_id: FORM_IDS.optIn, partial: true },
+    `${FUNNEL_ID}_${EVENTS.optInPartial}_${sessionId}_${FORM_IDS.optIn}`
+  );
+}
+
+/**
+ * Partial opt-in: someone typed a valid email or phone but hasn't submitted yet.
+ * Goes to Sweep only (never GHL or Meta), so the dialer never calls an unsubmitted
+ * lead and Meta only sees a Lead on submit. Flagged `partial` so Sweep keeps it out
+ * of opt-in counts and the lead digest; the full submit later matches the same Sweep
+ * record by email/phone and completes it.
+ */
+export function submitPartialOptIn(fields) {
+  const { email, phone, name, first_name, last_name } = fields;
+  if (!email && !phone) return;
+  trackPartialOnce();
+  void submitLead({
+    ...(name ? { name, first_name, last_name } : {}),
+    ...(email ? { email } : {}),
+    ...(phone ? { phone } : {}),
+    visitor_id: getVisitorId(),
+    session_id: getSessionId(),
+    source: 'vsl_optin_partial',
+    funnel_step_reached: EVENTS.optInPartial,
+    // Sweep stores it but doesn't count it as an opt-in until the form is submitted.
+    partial: true,
+  });
+}
+
+/**
+ * Application progress: after each answer, update the lead with the answers so
+ * far and the step reached, so an applicant who drops off still shows how far
+ * they got. Sweep only; needs the opt-in contact to match the record.
+ */
+export function submitApplicationProgress(contact, answers, stepEvent) {
+  if (!contact?.email && !contact?.phone) return;
+  void submitLead({
+    ...contact,
+    visitor_id: getVisitorId(),
+    session_id: getSessionId(),
+    source: 'vsl_application_partial',
+    funnel_step_reached: stepEvent,
+    quiz_answers: answers,
+  });
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { drainQueue, trackEvent } from '../lib/sweep';
 import ApplicationForm from './ApplicationForm.jsx';
@@ -25,7 +25,7 @@ import {
   womenTestimonials,
 } from './content';
 import { ContactConsent, ContactFields, toContactFields, useContactFields } from './forms.jsx';
-import { submitOptIn } from './submit';
+import { submitOptIn, submitPartialOptIn } from './submit';
 import VslPlayer from './VslPlayer.jsx';
 import './funnel.css';
 
@@ -44,6 +44,23 @@ function OptInForm() {
   const navigate = useNavigate();
   const state = useContactFields();
   const [submitting, setSubmitting] = useState(false);
+  const lastPartial = useRef('');
+
+  // Capture an abandoned opt-in as soon as a valid email or phone is entered.
+  function handleFieldBlur() {
+    if (submitting) return;
+    const { values, errors } = state.validation;
+    const fields = toContactFields({
+      name: errors.name ? '' : values.name,
+      email: errors.email ? '' : values.email,
+      phone: errors.phone ? '' : values.phone,
+    });
+    if (!fields.email && !fields.phone) return;
+    const signature = [fields.name, fields.email, fields.phone].join('|');
+    if (signature === lastPartial.current) return;
+    lastPartial.current = signature;
+    submitPartialOptIn(fields);
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -64,7 +81,7 @@ function OptInForm() {
         <p className="application-form-subtitle">{optInCopy.formSubtitle}</p>
       </div>
       <form onSubmit={handleSubmit} noValidate data-form-id={FORM_IDS.optIn}>
-        <ContactFields idPrefix="optin" state={state} />
+        <ContactFields idPrefix="optin" state={state} onFieldBlur={handleFieldBlur} />
         <div className="application-form-actions">
           <button type="submit" className="application-form-next funnel-optin-submit" disabled={submitting}>
             {submitting ? 'Unlocking...' : optInCopy.submitLabel}

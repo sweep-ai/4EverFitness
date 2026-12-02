@@ -134,7 +134,25 @@ export function trackEvent(eventName, metadata = {}, idempotencyKey) {
   })();
 }
 
-export async function submitLead(fields) {
+/*
+ * Lead posts run one at a time. Sweep dedupes leads by email/phone with a lookup
+ * then insert and no unique constraint, so two posts for the same person in
+ * flight at once can both miss and create two records.
+ */
+let leadChain = Promise.resolve();
+const inflight = new Set();
+
+function enqueue(task) {
+  const run = leadChain.then(task);
+  leadChain = run.catch(() => {});
+  return run;
+}
+
+export function submitLead(fields) {
+  return enqueue(() => postLead(fields));
+}
+
+async function postLead(fields) {
   if (!FUNNEL_ID) {
     return { ok: false, error: 'FUNNEL_ID not configured' };
   }
@@ -144,6 +162,11 @@ export async function submitLead(fields) {
   const queued = { ...payload, _queueId: queueId };
 
   const queue = readQueue();
+  // A retry from drainQueue whose original post already went through.
+  if (fields._queueId && !queue.some((item) => item._queueId === queueId)) {
+    return { ok: true, skipped: true };
+  }
+  inflight.add(queueId);
   if (!queue.some((item) => item._queueId === queueId)) {
     queue.push(queued);
     writeQueue(queue);
@@ -166,6 +189,8 @@ export async function submitLead(fields) {
   } catch (err) {
     console.error('[sweep] submitLead failed; payload queued for retry', err);
     return { ok: false, error: err instanceof Error ? err.message : 'network error' };
+  } finally {
+    inflight.delete(queueId);
   }
 }
 
@@ -178,6 +203,8 @@ export async function drainQueue() {
   draining = true;
   try {
     for (const item of queue) {
+      // Skip a lead this page is still posting; the queue keeps it until it succeeds.
+      if (inflight.has(item._queueId)) continue;
       await submitLead(item);
     }
   } finally {
