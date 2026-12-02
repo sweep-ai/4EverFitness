@@ -5,7 +5,7 @@ import { trackEvent } from '../lib/sweep';
 import { brand } from './content';
 import { EVENTS, QUESTIONS, STEP_EVENTS } from './config';
 import { ContactConsent, ContactFields, toContactFields, useContactFields } from './forms.jsx';
-import { submitApplication } from './submit';
+import { submitApplication, submitApplicationProgress } from './submit';
 
 const CONFIRM_MS = 380;
 
@@ -73,6 +73,10 @@ export default function ApplicationForm() {
           setDq(true);
         }
         return;
+      }
+      // Keep the Sweep lead current so a drop-off still shows how far they got.
+      if (stored && isComplete(stored)) {
+        submitApplicationProgress(stored, nextAnswers, STEP_EVENTS[step]);
       }
       setStep(step + 1);
     }, CONFIRM_MS);

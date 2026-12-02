@@ -166,67 +166,6 @@ export async function createGhlContact(fields, env) {
   };
 }
 
-/**
- * Server-side copy of the Sweep event + lead, as a backup for the browser call.
- * Uses the same event name and idempotency key the browser sent, so Sweep dedupes.
- */
-export async function submitSweep(fields, env) {
-  const apiBase = (env.VITE_API_BASE_URL || 'https://api.sweepai.site').replace(/\/$/, '');
-  const funnelId = env.VITE_FUNNEL_ID;
-  if (!funnelId) return { ok: false, error: 'VITE_FUNNEL_ID is not configured' };
-  if (!fields.sweep_event || !fields.idempotency_key) return { ok: false, error: 'sweep_event missing' };
-
-  const { firstName, lastName } = splitName(fields.name);
-  const contact = { email: fields.email, name: fields.name, phone: fields.phone };
-  const isApplication = fields.stage === 'application';
-  const visitorId = fields.visitor_id || `visitor_${Date.now()}`;
-  const sessionId = fields.session_id || `session_${Date.now()}`;
-
-  const eventBody = {
-    funnel_id: funnelId,
-    event_name: fields.sweep_event,
-    visitor_id: visitorId,
-    session_id: sessionId,
-    metadata: {
-      form_id: fields.form_id,
-      ...contact,
-      first_name: firstName,
-      last_name: lastName,
-      contact,
-      ...(isApplication ? { quiz_answers: fields.quiz_answers, qualified: Boolean(fields.qualified) } : {}),
-    },
-    event_timestamp: new Date().toISOString(),
-    idempotency_key: fields.idempotency_key,
-  };
-
-  const leadBody = {
-    funnel_id: funnelId,
-    ...contact,
-    first_name: firstName,
-    last_name: lastName,
-    source: isApplication ? 'vsl_application' : 'vsl_optin',
-    funnel_step_reached: fields.sweep_event,
-    ...(isApplication ? { quiz_answers: fields.quiz_answers } : {}),
-    visitor_id: visitorId,
-    session_id: sessionId,
-  };
-
-  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
-  const [eventRes, leadRes] = await Promise.all([
-    fetch(`${apiBase}/funnels/events`, { method: 'POST', headers, body: JSON.stringify(eventBody) }),
-    fetch(`${apiBase}/funnels/leads`, { method: 'POST', headers, body: JSON.stringify(leadBody) }),
-  ]);
-
-  const eventData = await readJson(eventRes);
-  const leadData = await readJson(leadRes);
-  return {
-    ok: eventRes.ok && leadRes.ok,
-    event: { status: eventRes.status },
-    lead: { status: leadRes.status },
-    error: eventRes.ok && leadRes.ok ? undefined : eventData.detail || leadData.detail || leadData.message,
-  };
-}
-
 const META_EVENTS = {
   optin: { eventName: 'Lead', customData: { content_name: 'VSL opt-in' } },
   application: { eventName: 'SubmitApplication', customData: { content_name: 'VSL application', status: 'qualified' } },
@@ -241,8 +180,9 @@ function metaEventFor(fields) {
 
 export async function handleFunnelSubmit(fields, env, req = { headers: {} }) {
   const meta = metaEventFor(fields);
-  const [sweep, ghl, capi] = await Promise.all([
-    submitSweep(fields, env).catch((err) => ({ ok: false, error: err.message })),
+  // Sweep gets the lead and events from the browser only (serialized there), so
+  // the server never races it into a duplicate Sweep record.
+  const [ghl, capi] = await Promise.all([
     createGhlContact(fields, env).catch((err) => ({ ok: false, error: err.message })),
     meta
       ? sendMetaCapi(env, req, {
@@ -255,5 +195,5 @@ export async function handleFunnelSubmit(fields, env, req = { headers: {} }) {
       : Promise.resolve({ ok: false, skipped: true }),
   ]);
   // GHL is what triggers the dialer and follow-up, so it decides success.
-  return { ok: Boolean(ghl.ok || sweep.ok), sweep, ghl, capi };
+  return { ok: Boolean(ghl.ok), ghl, capi };
 }

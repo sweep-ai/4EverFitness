@@ -36,8 +36,8 @@ function advancedMatching(contact) {
 }
 
 /**
- * Stage 1: opt-in. Fires Sweep `optin_submit` + lead, Meta Lead (pixel + CAPI),
- * and creates the GHL contact (which starts the dialer / follow-up workflows).
+ * Stage 1: opt-in. Fires Sweep `optin_submit` + lead (browser only), Meta Lead
+ * (pixel + CAPI), and creates the GHL contact (which starts the dialer / follow-up).
  * Resolves within ~2.5s so the redirect to the training never hangs.
  */
 export async function submitOptIn(contact) {
@@ -65,8 +65,6 @@ export async function submitOptIn(contact) {
     postSubmit({
       stage: 'optin',
       form_id: FORM_IDS.optIn,
-      sweep_event: EVENTS.optInSubmit,
-      idempotency_key: idempotencyKey,
       ...contact,
       visitor_id: visitorId,
       session_id: sessionId,
@@ -118,8 +116,6 @@ export async function submitApplication(contact, answers, { qualified }) {
       stage: 'application',
       qualified,
       form_id: FORM_IDS.application,
-      sweep_event: qualified ? EVENTS.applicationSubmit : undefined,
-      idempotency_key: qualified ? idempotencyKey : undefined,
       ...contact,
       quiz_answers: answers,
       visitor_id: visitorId,
@@ -130,4 +126,41 @@ export async function submitApplication(contact, answers, { qualified }) {
   ]);
 
   return withTimeout(work, 2500);
+}
+
+/**
+ * Partial opt-in: someone typed a valid email or phone but hasn't submitted yet.
+ * Goes to Sweep only (never GHL), so the dialer never calls an unsubmitted lead.
+ * The full submit later matches the same Sweep record by email/phone.
+ */
+export function submitPartialOptIn(fields) {
+  const { email, phone, name, first_name, last_name } = fields;
+  if (!email && !phone) return;
+  trackEvent(EVENTS.optInPartial, { form_id: FORM_IDS.optIn, partial: true });
+  void submitLead({
+    ...(name ? { name, first_name, last_name } : {}),
+    ...(email ? { email } : {}),
+    ...(phone ? { phone } : {}),
+    visitor_id: getVisitorId(),
+    session_id: getSessionId(),
+    source: 'vsl_optin_partial',
+    funnel_step_reached: EVENTS.optInPartial,
+  });
+}
+
+/**
+ * Application progress: after each answer, update the lead with the answers so
+ * far and the step reached, so an applicant who drops off still shows how far
+ * they got. Sweep only; needs the opt-in contact to match the record.
+ */
+export function submitApplicationProgress(contact, answers, stepEvent) {
+  if (!contact?.email && !contact?.phone) return;
+  void submitLead({
+    ...contact,
+    visitor_id: getVisitorId(),
+    session_id: getSessionId(),
+    source: 'vsl_application_partial',
+    funnel_step_reached: stepEvent,
+    quiz_answers: answers,
+  });
 }

@@ -33,6 +33,7 @@ const env = import.meta.env;
 export const EVENTS = {
   optInView: env.VITE_EVT_OPTIN_VIEW || 'optin_page_view',
   preVslPlay: env.VITE_EVT_PRE_VSL_PLAY || 'pre_vsl_play',
+  optInPartial: env.VITE_EVT_OPTIN_PARTIAL || 'optin_partial',
   optInSubmit: env.VITE_EVT_OPTIN_SUBMIT || 'optin_submit',
   vslView: env.VITE_EVT_VSL_VIEW || 'vsl_page_view',
   vslPlay: env.VITE_EVT_VSL_PLAY || 'vsl_play',

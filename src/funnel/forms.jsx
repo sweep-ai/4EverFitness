@@ -58,8 +58,12 @@ function FieldError({ id, message }) {
   );
 }
 
-export function ContactFields({ idPrefix, state }) {
+export function ContactFields({ idPrefix, state, onFieldBlur }) {
   const { contact, touched, setTouched, setField, validation } = state;
+  const blur = (field) => {
+    setTouched((t) => ({ ...t, [field]: true }));
+    onFieldBlur?.(field);
+  };
   const showError = (field) => (touched[field] ? validation.errors[field] : '');
 
   return (
@@ -76,7 +80,7 @@ export function ContactFields({ idPrefix, state }) {
           placeholder="Full name"
           value={contact.name}
           onChange={(e) => setField('name', e.target.value)}
-          onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+          onBlur={() => blur('name')}
         />
         <FieldError id={`${idPrefix}-name-error`} message={showError('name')} />
       </div>
@@ -94,7 +98,7 @@ export function ContactFields({ idPrefix, state }) {
           placeholder="Best email"
           value={contact.email}
           onChange={(e) => setField('email', e.target.value)}
-          onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+          onBlur={() => blur('email')}
         />
         <FieldError id={`${idPrefix}-email-error`} message={showError('email')} />
       </div>
@@ -128,7 +132,7 @@ export function ContactFields({ idPrefix, state }) {
             placeholder="Phone number"
             value={contact.phone}
             onChange={(e) => setField('phone', formatPhoneInput(e.target.value, contact.country))}
-            onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
+            onBlur={() => blur('phone')}
           />
         </div>
         <FieldError id={`${idPrefix}-phone-error`} message={showError('phone')} />
