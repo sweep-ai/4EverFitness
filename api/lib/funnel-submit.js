@@ -106,6 +106,71 @@ async function addGhlTags(token, contactId, tags) {
   return { ok: res.ok, status: res.status, error: res.ok ? undefined : res.data?.message };
 }
 
+/** Pipeline and stage an opt-in lands in, matched by name unless IDs are set. */
+const OPTIN_PIPELINE_NAME = 'Koa - SALES';
+const OPTIN_STAGE_NAME = 'Inquired (Not Booked)';
+
+function sameName(a, b) {
+  return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+}
+
+async function resolveOptInStage(token, locationId, env) {
+  if (env.GHL_OPTIN_PIPELINE_ID && env.GHL_OPTIN_STAGE_ID) {
+    return { pipelineId: env.GHL_OPTIN_PIPELINE_ID, stageId: env.GHL_OPTIN_STAGE_ID };
+  }
+  const res = await ghlRequest(
+    token,
+    'GET',
+    `${GHL_BASE}/opportunities/pipelines?locationId=${encodeURIComponent(locationId)}`
+  );
+  if (!res.ok) return { error: res.data?.message || `GHL pipelines HTTP ${res.status}`, status: res.status };
+  const pipelineName = env.GHL_OPTIN_PIPELINE_NAME || OPTIN_PIPELINE_NAME;
+  const stageName = env.GHL_OPTIN_STAGE_NAME || OPTIN_STAGE_NAME;
+  const pipeline = (res.data?.pipelines || []).find((p) => sameName(p.name, pipelineName));
+  if (!pipeline) return { error: `Pipeline "${pipelineName}" not found` };
+  const stage = (pipeline.stages || []).find((st) => sameName(st.name, stageName));
+  if (!stage) return { error: `Stage "${stageName}" not found in "${pipelineName}"` };
+  return { pipelineId: pipeline.id, stageId: stage.id };
+}
+
+/**
+ * Opt-in → an open opportunity in the sales pipeline at "Inquired (Not Booked)".
+ * Skips the contact if it already has one in that pipeline, so a repeat opt-in
+ * never moves a lead back a stage. The application's Update Pipeline workflow
+ * runs "Find Opportunity" first, so it reuses this one instead of adding a second.
+ */
+async function ensureOptInOpportunity(token, locationId, contactId, fields, env) {
+  if (!contactId) return { ok: false, error: 'No contact id' };
+  const target = await resolveOptInStage(token, locationId, env);
+  if (target.error) return { ok: false, error: target.error, status: target.status };
+
+  const search = await ghlRequest(
+    token,
+    'GET',
+    `${GHL_BASE}/opportunities/search?location_id=${encodeURIComponent(locationId)}` +
+      `&contact_id=${encodeURIComponent(contactId)}&pipeline_id=${encodeURIComponent(target.pipelineId)}`
+  );
+  if (!search.ok) {
+    return { ok: false, error: search.data?.message || `GHL search HTTP ${search.status}`, status: search.status };
+  }
+  const existing = search.data?.opportunities?.[0];
+  if (existing) return { ok: true, existing: true, id: existing.id };
+
+  const created = await ghlRequest(token, 'POST', `${GHL_BASE}/opportunities/`, {
+    locationId,
+    pipelineId: target.pipelineId,
+    pipelineStageId: target.stageId,
+    contactId,
+    name: fields.name || fields.email || 'VSL opt-in',
+    status: 'open',
+    source: stageConfig(fields).source,
+  });
+  if (!created.ok) {
+    return { ok: false, error: created.data?.message || `GHL opportunity HTTP ${created.status}`, status: created.status };
+  }
+  return { ok: true, created: true, id: created.data?.opportunity?.id || created.data?.id };
+}
+
 export async function createGhlContact(fields, env) {
   const token = (env.GHL_ACCESS_TOKEN || env.GHL_INTEGRATION_TOKEN || '').trim();
   if (!token) {
@@ -116,21 +181,33 @@ export async function createGhlContact(fields, env) {
   const payload = contactPayload(fields, locationId);
 
   if (locationId) {
+    let contactId = '';
+    let isNew;
     const upsert = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/upsert`, payload);
     if (upsert.ok) {
-      return { ok: true, contactId: upsert.data?.contact?.id || upsert.data?.id, new: upsert.data?.new };
+      contactId = upsert.data?.contact?.id || upsert.data?.id;
+      isNew = upsert.data?.new;
+    } else {
+      const created = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/`, payload);
+      if (created.ok) contactId = created.data?.contact?.id || created.data?.id;
+      else {
+        return {
+          ok: false,
+          error: created.data?.message || upsert.data?.message || `GHL HTTP ${created.status}`,
+          status: created.status || upsert.status,
+        };
+      }
     }
 
-    const created = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/`, payload);
-    if (created.ok) {
-      return { ok: true, contactId: created.data?.contact?.id || created.data?.id };
+    const result = { ok: true, contactId, new: isNew };
+    if (fields.stage !== 'application') {
+      // The contact is saved either way; a pipeline failure is reported, not fatal.
+      result.opportunity = await ensureOptInOpportunity(token, locationId, contactId, fields, env).catch((err) => ({
+        ok: false,
+        error: err.message,
+      }));
     }
-
-    return {
-      ok: false,
-      error: created.data?.message || upsert.data?.message || `GHL HTTP ${created.status}`,
-      status: created.status || upsert.status,
-    };
+    return result;
   }
 
   const v1 = await fetch(`${GHL_V1_BASE}/contacts/`, {
