@@ -1,12 +1,19 @@
+import { tagPaidApplication } from './lib/funnel-submit.js';
 import { parseTypeformWebhook, TYPEFORM_FORM_ID, verifyTypeformSignature } from './lib/typeform.js';
 
 /**
- * Typeform webhook → Sweep. Writes the application answers onto the lead's
- * `quiz_answers` (Sweep matches the lead by email). GHL is not touched.
+ * Typeform webhook → Sweep and GHL.
  *
- * Only responses that came through our /training embed are processed: those
- * carry the Sweep `visitor_id` hidden field. Responses from other pages that
- * embed the same form (e.g. lp.andrew-aguilar-jr.com/coaching) are ignored.
+ * Sweep: writes the application answers onto the lead's `quiz_answers` (Sweep
+ * matches the lead by email). Only responses from our /training embed go to
+ * Sweep: those carry the `visitor_id` hidden field. Responses from other pages
+ * that embed the same form (e.g. lp.andrew-aguilar-jr.com/coaching) are not ours
+ * to attribute.
+ *
+ * GHL: every completed response (any page) gets its answers written to the
+ * contact and the "trigger: paid application completed" tag, which starts the
+ * "1. Application Submitted -> Update Pipeline" workflow. Partial responses
+ * don't. Booking tags stay with Typeform's Zapier integration.
  */
 
 function send(res, status, body) {
@@ -59,21 +66,51 @@ export default async function handler(req, res) {
     send(res, 200, { ok: true, skipped: 'other form' });
     return;
   }
-  if (!lead.visitorId) {
-    send(res, 200, { ok: true, skipped: 'not from the VSL funnel' });
-    return;
-  }
   if (!lead.email && !lead.phone) {
     send(res, 200, { ok: true, skipped: 'no email or phone to match' });
     return;
   }
 
+  // Sweep first: a Sweep failure returns 502 before GHL runs, so Typeform's retry
+  // can't add the GHL trigger tag twice (each add restarts the workflow).
+  if (lead.visitorId) {
+    const sweep = await sendToSweep(lead, env);
+    if (!sweep.ok) {
+      send(res, 502, { ok: false, error: sweep.error });
+      return;
+    }
+  }
+
+  let ghl = { skipped: 'partial response' };
+  if (!lead.partial) {
+    ghl = await tagPaidApplication(lead, env).catch((err) => ({ ok: false, error: err.message }));
+    if (!ghl.ok) {
+      const status = ghl.tag?.status || ghl.status;
+      console.error('[typeform-webhook] GHL failed', status, ghl.tag?.error || ghl.error);
+      // Retry only what can recover (GHL down or rate-limited): a non-2xx makes
+      // Typeform retry, and Sweep's lead upsert is safe to repeat. A setup error
+      // answers 200, because repeated failures can make Typeform disable the
+      // webhook, and Sweep would stop getting applications too.
+      if (!status || status === 429 || status >= 500) {
+        send(res, 502, { ok: false, error: `GHL: ${ghl.tag?.error || ghl.error || 'failed'}` });
+        return;
+      }
+    }
+  }
+
+  send(res, 200, {
+    ok: true,
+    outcome: lead.outcome,
+    partial: lead.partial,
+    sweep: lead.visitorId ? 'sent' : 'skipped: not from the VSL funnel',
+    ghl: ghl.ok ? 'tagged' : ghl.skipped || `failed: ${ghl.tag?.error || ghl.error}`,
+  });
+}
+
+async function sendToSweep(lead, env) {
   const funnelId = (env.SWEEP_FUNNEL_ID || env.VITE_FUNNEL_ID || '').trim();
   const apiBase = (env.SWEEP_API_BASE_URL || env.VITE_API_BASE_URL || 'https://api.sweepai.site').trim();
-  if (!funnelId) {
-    send(res, 500, { ok: false, error: 'Sweep funnel id is not configured' });
-    return;
-  }
+  if (!funnelId) return { ok: false, error: 'Sweep funnel id is not configured' };
 
   const step = stepFor(lead.outcome, env);
   const body = {
@@ -105,13 +142,11 @@ export default async function handler(req, res) {
     if (!sweep.ok) {
       const detail = await sweep.text().catch(() => '');
       console.error('[typeform-webhook] Sweep lead failed', sweep.status, detail.slice(0, 300));
-      // Non-2xx makes Typeform retry the delivery.
-      send(res, 502, { ok: false, error: `Sweep HTTP ${sweep.status}` });
-      return;
+      return { ok: false, error: `Sweep HTTP ${sweep.status}` };
     }
-    send(res, 200, { ok: true, outcome: lead.outcome, partial: lead.partial });
+    return { ok: true };
   } catch (err) {
     console.error('[typeform-webhook] Sweep lead error', err);
-    send(res, 502, { ok: false, error: 'Sweep request failed' });
+    return { ok: false, error: 'Sweep request failed' };
   }
 }

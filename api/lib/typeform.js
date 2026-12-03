@@ -91,6 +91,7 @@ export function parseTypeformWebhook(payload) {
     answers,
     visitorId: clean(hidden.visitor_id),
     sessionId: clean(hidden.session_id),
+    fbclid: clean(hidden.fbclid),
     // Answers win; the hidden fields cover leads who skipped the contact questions.
     email: clean(answers.email) || clean(hidden.email),
     phone: clean(answers.phone) || clean(hidden.phone),

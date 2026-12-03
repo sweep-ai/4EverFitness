@@ -73,25 +73,16 @@ async function resolveLocationId(token, env) {
   return '';
 }
 
+// No tags here: none of these stages starts a GHL workflow. The source field
+// tells the stage apart. The application's GHL trigger is added by the Typeform
+// webhook (tagPaidApplication), which has the answers the workflow branches on.
 const STAGES = {
-  optin: {
-    source: '4EverFitness VSL Opt-in',
-    tags: ['4everfitness', 'vsl-funnel', 'vsl-optin'],
-  },
-  application: {
-    source: '4EverFitness VSL Application',
-    tags: ['4everfitness', 'vsl-funnel', 'vsl-application'],
-  },
+  optin: { source: '4EverFitness VSL Opt-in' },
+  application: { source: '4EverFitness VSL Application' },
 };
 
 function stageConfig(fields) {
   return STAGES[fields.stage] || STAGES.optin;
-}
-
-function stageTags(fields) {
-  const tags = [...stageConfig(fields).tags];
-  if (fields.stage === 'application') tags.push(fields.qualified ? 'qualified' : 'disqualified');
-  return tags;
 }
 
 function contactPayload(fields, locationId) {
@@ -108,10 +99,7 @@ function contactPayload(fields, locationId) {
   return payload;
 }
 
-/**
- * Adds tags without replacing the ones already on the contact, so the
- * application step keeps the opt-in tags that started the GHL workflows.
- */
+/** Adds tags without replacing the ones already on the contact. */
 async function addGhlTags(token, contactId, tags) {
   if (!contactId || !tags.length) return { ok: false, error: 'No contact or tags' };
   const res = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/${contactId}/tags`, { tags });
@@ -130,12 +118,10 @@ export async function createGhlContact(fields, env) {
   if (locationId) {
     const upsert = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/upsert`, payload);
     if (upsert.ok) {
-      const contactId = upsert.data?.contact?.id || upsert.data?.id;
-      const tags = await addGhlTags(token, contactId, stageTags(fields));
-      return { ok: true, contactId, new: upsert.data?.new, tags };
+      return { ok: true, contactId: upsert.data?.contact?.id || upsert.data?.id, new: upsert.data?.new };
     }
 
-    const created = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/`, { ...payload, tags: stageTags(fields) });
+    const created = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/`, payload);
     if (created.ok) {
       return { ok: true, contactId: created.data?.contact?.id || created.data?.id };
     }
@@ -150,7 +136,7 @@ export async function createGhlContact(fields, env) {
   const v1 = await fetch(`${GHL_V1_BASE}/contacts/`, {
     method: 'POST',
     headers: jsonHeaders({ Authorization: `Bearer ${token}` }),
-    body: JSON.stringify({ ...payload, tags: stageTags(fields) }),
+    body: JSON.stringify(payload),
   });
   const v1Data = await readJson(v1);
   if (v1.ok) {
@@ -164,6 +150,96 @@ export async function createGhlContact(fields, env) {
       'GHL locationId is required. Set GHL_LOCATION_ID (sub-account ID from Settings → Business Profile).',
     status: v1.status,
   };
+}
+
+/** Tag that starts GHL's "1. Application Submitted -> Update Pipeline" workflow. */
+export const PAID_APPLICATION_TAG = 'trigger: paid application completed';
+
+/**
+ * 4EVER FITNESS custom fields that "1. Application Submitted -> Update Pipeline"
+ * reads. Its qualified branch needs How Serious not containing "Just exploring
+ * options" and Is Hispanic/Latino 2 containing "True". IDs are this GHL
+ * location's; override with GHL_FIELD_IDS (JSON) if the fields are rebuilt.
+ */
+const DEFAULT_FIELD_IDS = {
+  hispanic: 'XsNNo38PfO8r2XU7pAV9', // Is Hispanic/Latino
+  hispanic2: 'Hnl4zmY5ux6PZpc6UfGG', // Is Hispanic/Latino 2 (the workflow's check)
+  currentSituation: 'c6eg03eePXhLQdgOEs07', // Current Situation
+  primaryGoal: 'DmKlRgyN6lqD3WbiFDEr', // Primary Goal
+  howSerious: 'jy8fN7KSa1nJalyAgNfR', // How Serious (the workflow's check)
+  fbclid: '5sJeOEXcVQRiIKt9koHx', // FBCLID (read by the workflow's Meta event)
+};
+
+function fieldIds(env) {
+  try {
+    return { ...DEFAULT_FIELD_IDS, ...(env.GHL_FIELD_IDS ? JSON.parse(env.GHL_FIELD_IDS) : {}) };
+  } catch {
+    return DEFAULT_FIELD_IDS;
+  }
+}
+
+function asText(value) {
+  if (value == null) return '';
+  if (Array.isArray(value)) return value.filter(Boolean).join(', ');
+  return String(value).trim();
+}
+
+/** Typeform yes/no or "Yes"/"Sí" → the "True"/"False" text the workflow compares. */
+function trueFalse(value) {
+  const text = asText(value).toLowerCase();
+  if (!text) return '';
+  return /^(yes|s[ií]|true)(?![a-z])/.test(text) ? 'True' : 'False';
+}
+
+/** Application answers (Typeform keys) → GHL customFields, skipping blanks. */
+export function applicationCustomFields(answers = {}, extra = {}, env = {}) {
+  const ids = fieldIds(env);
+  const hispanic = trueFalse(answers.hispanic_latino);
+  const values = {
+    hispanic,
+    hispanic2: hispanic,
+    currentSituation: asText(answers.current_situation),
+    primaryGoal: asText(answers.goal_6_months),
+    // The Typeform's readiness question replaced the old "How serious" one (both
+    // are the disqualify gate); this mapping needs one live response to confirm.
+    howSerious: asText(answers.investment_readiness),
+    fbclid: asText(extra.fbclid),
+  };
+  return Object.entries(values)
+    .filter(([key, value]) => value && ids[key])
+    .map(([key, value]) => ({ id: ids[key], field_value: value }));
+}
+
+/**
+ * Completed application → GHL: write the answers the Update Pipeline workflow
+ * branches on, then add its trigger tag. Fields go first so the workflow reads
+ * them when the tag starts it. Never sets source or other tags, so whatever
+ * created the contact (the opt-in, or Typeform's Zapier) keeps its own.
+ */
+export async function tagPaidApplication({ name, email, phone, answers, fbclid }, env) {
+  const token = (env.GHL_ACCESS_TOKEN || env.GHL_INTEGRATION_TOKEN || '').trim();
+  if (!token) return { ok: false, error: 'GHL_ACCESS_TOKEN is not configured' };
+  if (!email && !phone) return { ok: false, error: 'No email or phone' };
+
+  const locationId = await resolveLocationId(token, env);
+  if (!locationId) return { ok: false, error: 'GHL locationId is not configured' };
+
+  const { firstName, lastName } = splitName(name);
+  const payload = {
+    locationId,
+    ...(email ? { email } : {}),
+    ...(phone ? { phone } : {}),
+    ...(name ? { name, firstName, lastName } : {}),
+    customFields: applicationCustomFields(answers, { fbclid }, env),
+  };
+
+  const upsert = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/upsert`, payload);
+  if (!upsert.ok) {
+    return { ok: false, status: upsert.status, error: upsert.data?.message || `GHL HTTP ${upsert.status}` };
+  }
+  const contactId = upsert.data?.contact?.id || upsert.data?.id;
+  const tag = await addGhlTags(token, contactId, [PAID_APPLICATION_TAG]);
+  return { ok: Boolean(tag.ok), contactId, tag };
 }
 
 const META_EVENTS = {
@@ -194,6 +270,6 @@ export async function handleFunnelSubmit(fields, env, req = { headers: {} }) {
         }).catch((err) => ({ ok: false, error: err.message }))
       : Promise.resolve({ ok: false, skipped: true }),
   ]);
-  // GHL is what triggers the dialer and follow-up, so it decides success.
+  // GHL holds the contact the team works from, so it decides success.
   return { ok: Boolean(ghl.ok), ghl, capi };
 }
