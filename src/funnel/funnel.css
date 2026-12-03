@@ -1956,16 +1956,39 @@ a.funnel-logo {
   }
 }
 
-/* Live Typeform application on the training page. */
+/* Live Typeform application on the training page.
+   The card drops its side padding so the form gets the card's full width.
+   On phones the card runs edge to edge (cancels the container padding);
+   on wider screens it breaks out past the 720px column, up to 960px. */
+.application-form.funnel-typeform {
+  padding: var(--space-md) 0 0;
+  overflow: hidden;
+  margin-inline: calc(-1 * var(--space-sm));
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
+}
+
+.funnel-typeform .application-form-header {
+  padding: 0 var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
 .funnel-typeform-embed {
   width: 100%;
   height: 640px;
-  margin-top: var(--space-sm);
-  border-radius: var(--radius-md);
-  overflow: hidden;
 }
 
 @media (min-width: 768px) {
+  .application-form.funnel-typeform {
+    --typeform-width: min(960px, calc(100vw - 2 * var(--space-md)));
+    width: var(--typeform-width);
+    margin-inline: calc((100% - var(--typeform-width)) / 2);
+    border-left: 1px solid rgba(var(--color-accent-rgb), 0.45);
+    border-right: 1px solid rgba(var(--color-accent-rgb), 0.45);
+    border-radius: var(--radius-md);
+  }
+
   .funnel-typeform-embed {
     height: 700px;
   }
