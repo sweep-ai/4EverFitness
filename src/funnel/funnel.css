@@ -304,6 +304,31 @@
   padding-top: var(--space-md);
 }
 
+.page-hero-video {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 var(--space-sm) var(--space-lg);
+}
+
+.page-hero-video .vsl-section {
+  margin-top: var(--space-sm);
+}
+
+.page-hero-video-headline {
+  margin: 0 auto var(--space-sm);
+  max-width: 18em;
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+  line-height: 1.05;
+  text-align: center;
+}
+
+.page-hero-video-subhead {
+  margin-top: var(--space-md);
+}
+
 @media (min-width: 768px) {
   .page-hero-inner {
     padding: calc(var(--space-xl) + 0.5rem) var(--space-md);
@@ -349,52 +374,32 @@
     position: absolute;
     top: 0;
     left: 0;
-    width: 52%;
-    height: clamp(260px, 68vw, 310px);
+    width: 48%;
+    height: 72%;
+    max-height: 260px;
     object-fit: contain;
-    object-position: left top;
+    object-position: left bottom;
     z-index: 0;
+    -webkit-mask-image: linear-gradient(to bottom, #000 22%, rgba(0, 0, 0, 0.4) 100%);
+    mask-image: linear-gradient(to bottom, #000 22%, rgba(0, 0, 0, 0.4) 100%);
   }
 
-  .page-hero-mobile-photo-tint {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 52%;
-    height: clamp(260px, 68vw, 310px);
-    background: rgba(130, 12, 12, 0.32);
-    mix-blend-mode: multiply;
-    pointer-events: none;
-    z-index: 1;
-  }
-
+  .page-hero-mobile-photo-tint,
   .page-hero-mobile-photo-fade {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 52%;
-    height: clamp(260px, 68vw, 310px);
-    background: linear-gradient(
-      180deg,
-      rgba(26, 4, 4, 0) 0%,
-      rgba(26, 4, 4, 0) 55%,
-      rgba(26, 4, 4, 0.9) 85%,
-      rgba(26, 4, 4, 0.98) 100%
-    );
-    pointer-events: none;
-    z-index: 1;
+    display: none;
   }
 
   .page-hero-mobile-headline {
     position: relative;
     z-index: 2;
+    width: 100%;
     margin: 5.5rem 0 0;
     padding-top: 0;
     font-family: var(--font-display);
-    font-size: clamp(1.5rem, 7.8vw, 2rem);
+    font-size: clamp(1.65rem, 7.6vw, 2.15rem);
     font-weight: 400;
-    letter-spacing: 0.02em;
-    line-height: 1.08;
+    letter-spacing: 0.01em;
+    line-height: 1.02;
     text-transform: uppercase;
     text-align: right;
     color: var(--color-fg);
@@ -518,8 +523,12 @@
   justify-content: center;
   padding: 1rem;
   border: 0;
-  background: rgba(var(--color-accent-rgb), 0.9);
+  background: rgba(var(--color-accent-rgb), 0.55);
   cursor: pointer;
+}
+
+.vsl-player-unmute--solid {
+  background: rgba(var(--color-accent-rgb), 0.55);
 }
 
 .vsl-player-unmute-card {
@@ -1925,23 +1934,15 @@ a.funnel-logo {
 /* Oswald runs wider than the reference display face; keep the mobile hero inside the viewport. */
 @media (max-width: 767px) {
   .page-hero-mobile-headline {
-    font-size: clamp(1.2rem, 6.2vw, 1.7rem);
-    line-height: 1.12;
+    font-size: clamp(1.65rem, 7.6vw, 2.15rem);
+    line-height: 1.02;
   }
 
   .page-hero-mobile-headline .page-hero-headline-emphasis {
-    font-size: 1.08em;
+    font-size: 1em;
   }
 }
 
-@media (max-width: 767px) {
-  .page-hero-mobile-photo,
-  .page-hero-mobile-photo-tint,
-  .page-hero-mobile-photo-fade {
-    -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent 100%);
-    mask-image: linear-gradient(90deg, #000 55%, transparent 100%);
-  }
-}
 
 /* Oswald sizing on desktop (reference uses the narrower Bebas Neue). */
 @media (min-width: 768px) {
@@ -1952,5 +1953,20 @@ a.funnel-logo {
 
   .page-hero-headline .page-hero-headline-emphasis {
     font-size: 1.08em;
+  }
+}
+
+/* Live Typeform application on the training page. */
+.funnel-typeform-embed {
+  width: 100%;
+  height: 640px;
+  margin-top: var(--space-sm);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .funnel-typeform-embed {
+    height: 700px;
   }
 }

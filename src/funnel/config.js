@@ -11,17 +11,17 @@ function aspectFromEnv(value, fallback) {
 /**
  * Wistia media IDs. Upload Andrew's Drive files to Wistia and paste the IDs here
  * (or set the env vars). Until then the player shows a placeholder.
- *  - Pre-VSL  → "opt in vsl updated.mp4"
- *  - Main VSL → "Andrew's VSL.mp4"
+ *  - Pre-VSL  → Wistia 0tm6ejrnd0
+ *  - Main VSL → Wistia ybjobo6hzv
  */
 export const videos = {
   preVsl: {
-    mediaId: import.meta.env.VITE_WISTIA_PRE_VSL_ID || '',
+    mediaId: import.meta.env.VITE_WISTIA_PRE_VSL_ID || '0tm6ejrnd0',
     aspect: aspectFromEnv(import.meta.env.VITE_WISTIA_PRE_VSL_ASPECT, 16 / 9),
     title: '4EVERFIT intro video',
   },
   mainVsl: {
-    mediaId: import.meta.env.VITE_WISTIA_MAIN_VSL_ID || '',
+    mediaId: import.meta.env.VITE_WISTIA_MAIN_VSL_ID || 'ybjobo6hzv',
     aspect: aspectFromEnv(import.meta.env.VITE_WISTIA_MAIN_VSL_ASPECT, 16 / 9),
     title: 'The Tortilla Method free training',
   },
@@ -61,7 +61,28 @@ export const FORM_IDS = {
   application: 'vsl-application',
 };
 
-/** Application questions and disqualifiers carried over from the live quiz. */
+/**
+ * Live Typeform application (embed 01KRW0G4XMBE99J37KH01WM165 on
+ * lp.andrew-aguilar-jr.com/coaching → form aegnCPHG). Refs come from the form
+ * definition; update them if the questions are rebuilt in Typeform.
+ */
+export const TYPEFORM = {
+  formId: env.VITE_TYPEFORM_FORM_ID || 'aegnCPHG',
+  // The 5 screening questions, in order → quiz_start, quiz_step_2..5.
+  screeningRefs: [
+    '5a9b81b2-c854-4ad4-877c-ab3e3270e7a8', // Hispanic/Latino?
+    'ff24ef79-e379-44c2-89fa-150e0dcd6285', // Current situation
+    '4f93a3d8-b8c1-4a2b-95fa-24590a41b000', // 6-month goal
+    '3e34937d-fd6c-42e0-934f-f581549d7f6e', // Online program OK?
+    '28060d4a-8029-4ed1-9808-42e0858d72cc', // Investment readiness
+  ],
+  // Calendly questions: reaching one = qualified, submitting after it = booked.
+  // The second is only for leads we already know (hidden `known=1`): it skips
+  // Full Name / Phone / Email and prefills Calendly from the hidden fields.
+  bookingRefs: ['73cf3ba5-feed-4b2d-b0aa-42b957ad564f', '4ef-known-calendly'],
+};
+
+/** Previous in-house quiz questions (unused while the Typeform is live). */
 export const QUESTIONS = [
   {
     id: 'q1_hispanic',

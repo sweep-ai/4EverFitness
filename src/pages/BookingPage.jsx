@@ -4,12 +4,8 @@ import CalendlyEmbed from '../components/CalendlyEmbed.jsx';
 import Footer from '../components/Footer.jsx';
 import Header from '../components/Header.jsx';
 import ScrollingBanner from '../components/ScrollingBanner.jsx';
-import { getApplicant } from '../lib/applicant';
-import { dualFire, setScheduleEventId } from '../lib/meta';
-import { getSessionId, getVisitorId, trackEvent } from '../lib/sweep';
-
-const BOOKING_VIEW = import.meta.env.VITE_EVT_BOOKING_VIEW || 'booking_page_view';
-const SCHEDULE_EVENT = import.meta.env.VITE_EVT_SCHEDULE || 'call_scheduled';
+import { BOOKING_VIEW, recordCallScheduled } from '../lib/booking';
+import { trackEvent } from '../lib/sweep';
 
 export default function BookingPage() {
   const navigate = useNavigate();
@@ -20,20 +16,7 @@ export default function BookingPage() {
   }, []);
 
   const handleScheduled = useCallback(() => {
-    const sessionId = getSessionId();
-    const applicant = getApplicant();
-    const scheduleEventId = setScheduleEventId();
-    trackEvent(SCHEDULE_EVENT, { page_id: 'booking' }, `${SCHEDULE_EVENT}_${sessionId}`);
-    dualFire('Schedule', {
-      eventId: scheduleEventId,
-      visitor_id: getVisitorId(),
-      email: applicant?.email,
-      phone: applicant?.phone,
-      first_name: applicant?.first_name,
-      last_name: applicant?.last_name,
-      pixelParams: { content_name: 'Strategy call booked' },
-      customData: { content_name: 'Strategy call booked' },
-    });
+    recordCallScheduled('booking');
     navigate('/post-booking', { replace: true });
   }, [navigate]);
 

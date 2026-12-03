@@ -69,6 +69,12 @@ function apiPlugin(env) {
   };
 }
 
+// Meta pixel + Conversions API run only on Vercel Production builds unless
+// VITE_META_ENABLED is set explicitly (e.g. =1 to test locally against Test Events).
+if (process.env.VITE_META_ENABLED === undefined) {
+  process.env.VITE_META_ENABLED = process.env.VERCEL_ENV === 'production' ? '1' : '0';
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
