@@ -73,9 +73,10 @@ async function resolveLocationId(token, env) {
   return '';
 }
 
-// No tags here: none of these stages starts a GHL workflow. The source field
-// tells the stage apart. The application's GHL trigger is added by the Typeform
-// webhook (tagPaidApplication), which has the answers the workflow branches on.
+// The source field tells the stage apart. The opt-in adds OPTIN_TAG after the
+// contact is saved (it starts the follow-up nurture); the application's GHL
+// trigger is added by the Typeform webhook (tagPaidApplication), which has the
+// answers its workflow branches on.
 const STAGES = {
   optin: { source: '4EverFitness VSL Opt-in' },
   application: { source: '4EverFitness VSL Application' },
@@ -105,6 +106,13 @@ async function addGhlTags(token, contactId, tags) {
   const res = await ghlRequest(token, 'POST', `${GHL_BASE}/contacts/${contactId}/tags`, { tags });
   return { ok: res.ok, status: res.status, error: res.ok ? undefined : res.data?.message };
 }
+
+/**
+ * Tag that starts GHL's "1. Application Submitted -> Follow-Up" nurture on every
+ * completed opt-in. Booking ("booked: strategy session", from Zapier) takes the
+ * contact out of it in "2. Call Booked -> Update Pipeline".
+ */
+export const OPTIN_TAG = 'trigger: vsl opt-in completed';
 
 /** Pipeline and stage an opt-in lands in, matched by name unless IDs are set. */
 const OPTIN_PIPELINE_NAME = 'Koa - SALES';
@@ -201,11 +209,13 @@ export async function createGhlContact(fields, env) {
 
     const result = { ok: true, contactId, new: isNew };
     if (fields.stage !== 'application') {
-      // The contact is saved either way; a pipeline failure is reported, not fatal.
+      // The contact is saved either way; a pipeline or tag failure is reported, not fatal.
+      // Opportunity first, so the nurture the tag starts finds the lead in the pipeline.
       result.opportunity = await ensureOptInOpportunity(token, locationId, contactId, fields, env).catch((err) => ({
         ok: false,
         error: err.message,
       }));
+      result.tag = await addGhlTags(token, contactId, [OPTIN_TAG]).catch((err) => ({ ok: false, error: err.message }));
     }
     return result;
   }

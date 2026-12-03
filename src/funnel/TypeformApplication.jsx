@@ -3,7 +3,7 @@ import '@typeform/embed/build/css/widget.css';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { captureApplicantFromUrl, isCompleteApplicant } from '../lib/applicant';
-import { recordCallScheduled } from '../lib/booking';
+import { recordCallScheduled, typeformScheduleEventId } from '../lib/booking';
 import { getSessionId, getVisitorId, trackEvent } from '../lib/sweep';
 import { EVENTS, STEP_EVENTS, TYPEFORM } from './config';
 import { submitApplication } from './submit';
@@ -93,7 +93,11 @@ export default function TypeformApplication() {
       },
       onSubmit: ({ responseId }) => {
         if (reachedBooking) {
-          recordCallScheduled('training', { typeform_response_id: responseId });
+          recordCallScheduled(
+            'training',
+            { typeform_response_id: responseId },
+            { eventId: typeformScheduleEventId(responseId) }
+          );
           navigateRef.current('/post-booking', { replace: true });
           return;
         }
