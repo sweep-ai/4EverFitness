@@ -60,11 +60,17 @@ export function clientIpFromHeaders(headers = {}) {
 export async function sendCapiEvents(env, events, { testEventCode, headers } = {}) {
   const token = (env.CAPI_TOKEN || env.META_CAPI_TOKEN || '').trim();
   const pixelId = (env.META_PIXEL_ID || env.VITE_META_PIXEL_ID || META_PIXEL_ID).trim();
-  if (!token) return { ok: false, error: 'CAPI_TOKEN is not configured' };
   if (!events?.length) return { ok: false, error: 'No CAPI events' };
 
-  const body = { data: events };
   const testCode = testEventCode || env.CAPI_TEST_EVENT_CODE || env.META_TEST_EVENT_CODE;
+  // Only Production writes live events. Local dev and preview deploys send nothing
+  // unless a test event code is set, in which case they land in Test Events.
+  if (env.VERCEL_ENV !== 'production' && !testCode) {
+    return { ok: true, skipped: 'non-production' };
+  }
+  if (!token) return { ok: false, error: 'CAPI_TOKEN is not configured' };
+
+  const body = { data: events };
   if (testCode) body.test_event_code = testCode;
 
   const url = `https://graph.facebook.com/${META_GRAPH_VERSION}/${pixelId}/events?access_token=${encodeURIComponent(token)}`;

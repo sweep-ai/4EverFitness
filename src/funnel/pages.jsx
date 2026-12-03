@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { captureApplicantFromUrl } from '../lib/applicant';
 import { drainQueue, trackEvent } from '../lib/sweep';
-import ApplicationForm from './ApplicationForm.jsx';
+import TypeformApplication from './TypeformApplication.jsx';
 import {
   ClientStories,
   CtaButton,
@@ -42,7 +43,13 @@ function useFunnelPageView(eventName, pageId, title) {
 
 function OptInForm() {
   const navigate = useNavigate();
-  const state = useContactFields();
+  // Returning visitors (or follow-up links with contact params) see their details filled in.
+  const [stored] = useState(() => captureApplicantFromUrl());
+  const state = useContactFields({
+    name: stored?.name || '',
+    email: stored?.email || '',
+    phone: stored?.phone || '',
+  });
   const [submitting, setSubmitting] = useState(false);
   const lastPartial = useRef('');
 
@@ -120,6 +127,7 @@ export function OptInPage() {
           </button>
           <VslPlayer
             {...videos.preVsl}
+            startWithSound
             onPlay={() => trackEvent(EVENTS.preVslPlay, { page_id: 'optin', video: 'pre_vsl' })}
           />
           <OptInForm />
@@ -141,18 +149,24 @@ export function TrainingPage() {
   return (
     <FunnelLayout>
       <main className="page-main">
-        <PageHero
-          headline={trainingCopy.headline}
-          headlineHighlight={trainingCopy.headlineHighlight}
-          headlineUnderline={trainingCopy.headlineUnderline}
-          subhead={trainingCopy.subhead}
-        >
+        <PageHero>
           <p className="funnel-unlocked">
             <span className="funnel-unlocked-check" aria-hidden="true">
               ✓
             </span>
             {trainingCopy.kicker}
           </p>
+          <div className="page-hero-video">
+            <h1 className="page-hero-headline page-hero-video-headline">Watch Training Below</h1>
+            <VslPlayer
+              {...videos.mainVsl}
+              playOverlay
+              onPlay={() => trackEvent(EVENTS.vslPlay, { page_id: 'training', video: 'main_vsl' })}
+              onHalf={() => trackEvent(EVENTS.vsl50, { page_id: 'training', video: 'main_vsl' })}
+              onComplete={() => trackEvent(EVENTS.vslComplete, { page_id: 'training', video: 'main_vsl' })}
+            />
+            <p className="page-hero-subhead page-hero-video-subhead">{trainingCopy.subhead}</p>
+          </div>
         </PageHero>
         <div className="container">
           <button
@@ -160,16 +174,9 @@ export function TrainingPage() {
             className="funnel-apply-above-video-btn"
             onClick={() => document.getElementById(APPLY_TARGET)?.scrollIntoView({ behavior: 'smooth' })}
           >
-            Apply Now
+            Book a call
           </button>
-          <VslPlayer
-            {...videos.mainVsl}
-            onPlay={() => trackEvent(EVENTS.vslPlay, { page_id: 'training', video: 'main_vsl' })}
-            onHalf={() => trackEvent(EVENTS.vsl50, { page_id: 'training', video: 'main_vsl' })}
-            onComplete={() => trackEvent(EVENTS.vslComplete, { page_id: 'training', video: 'main_vsl' })}
-          />
-          <h2 className="funnel-eligibility-title">{trainingCopy.eligibilityTitle}</h2>
-          <ApplicationForm />
+          <TypeformApplication />
         </div>
         <TransformationsSection copy={transformationsCopy} men={menTestimonials} women={womenTestimonials}>
           <ClientStories stories={clientStories} />
@@ -179,7 +186,7 @@ export function TrainingPage() {
         <div className="container">
           <FinalCta targetId={APPLY_TARGET} ctaLabel="Start Your Transformation" />
         </div>
-        <StickyCtaBar targetId={APPLY_TARGET} label="Apply Now" />
+        <StickyCtaBar targetId={APPLY_TARGET} label="Book a call" />
       </main>
     </FunnelLayout>
   );

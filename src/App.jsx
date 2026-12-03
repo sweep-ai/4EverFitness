@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import MetaCapiTracker from './components/MetaCapiTracker.jsx';
+import MetaPageViews from './components/MetaCapiTracker.jsx';
 import ScrollToTop from './components/ScrollToTop.jsx';
 
 const OptInPage = lazy(() => import('./funnel/pages.jsx').then((m) => ({ default: m.OptInPage })));
@@ -12,7 +12,7 @@ export default function App() {
   return (
     <div className="app">
       <ScrollToTop />
-      <MetaCapiTracker />
+      <MetaPageViews />
       <Suspense fallback={<div className="route-fallback">Loading…</div>}>
         <Routes>
           {/* Stage 1: pre-VSL + opt-in */}

@@ -1,32 +1,22 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { getApplicant } from '../lib/applicant';
-import { dualFire, generateEventId } from '../lib/meta';
-import { getVisitorId } from '../lib/sweep';
+import { generateEventId, trackPixel } from '../lib/meta';
 
-export default function MetaCapiTracker() {
+/**
+ * One Meta PageView per page, browser pixel only (no Conversions API copy).
+ * index.html sends the PageView for the page the visitor lands on; this sends
+ * one for each in-app page change after that (opt-in → training → post-booking).
+ */
+export default function MetaPageViews() {
   const { pathname } = useLocation();
-  const lastPath = useRef('');
+  const lastPath = useRef(null);
 
   useEffect(() => {
     if (lastPath.current === pathname) return;
+    const isLanding = lastPath.current === null;
     lastPath.current = pathname;
-
-    const applicant = getApplicant();
-    // index.html already fired the first PageView (on whatever path loaded first);
-    // reuse its event ID so CAPI dedupes against it instead of double-counting.
-    const initialId = typeof window !== 'undefined' ? window.__META_PV_ID : '';
-    if (typeof window !== 'undefined' && initialId) window.__META_PV_ID = undefined;
-
-    dualFire('PageView', {
-      eventId: initialId || generateEventId('pv'),
-      skipPixel: Boolean(initialId),
-      visitor_id: getVisitorId(),
-      email: applicant?.email,
-      phone: applicant?.phone,
-      first_name: applicant?.first_name,
-      last_name: applicant?.last_name,
-    });
+    if (isLanding) return;
+    trackPixel('PageView', {}, generateEventId('pv'));
   }, [pathname]);
 
   return null;

@@ -23,19 +23,22 @@
     </style>
     <!-- Meta Pixel Code -->
     <script>
-      !function(f,b,e,v,n,t,s)
-      {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-      n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-      if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-      n.queue=[];t=b.createElement(e);t.async=!0;
-      t.src=v;s=b.getElementsByTagName(e)[0];
-      s.parentNode.insertBefore(t,s)}(window, document,'script',
-      'https://connect.facebook.net/en_US/fbevents.js');
-      fbq('init', '1787753252453228');
-      window.__META_PV_ID = (window.crypto && window.crypto.randomUUID)
-        ? window.crypto.randomUUID()
-        : String(Date.now());
-      fbq('track', 'PageView', {}, { eventID: window.__META_PV_ID });
+      // Production builds only (VITE_META_ENABLED is set in vite.config.js), so
+      // localhost and preview deploys never write into the live dataset.
+      if ('%VITE_META_ENABLED%' === '1') {
+        !function(f,b,e,v,n,t,s)
+        {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+        n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+        if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+        n.queue=[];t=b.createElement(e);t.async=!0;
+        t.src=v;s=b.getElementsByTagName(e)[0];
+        s.parentNode.insertBefore(t,s)}(window, document,'script',
+        'https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', '1787753252453228');
+        // First PageView. Later in-app page changes are sent by
+        // src/components/MetaCapiTracker.jsx (browser pixel only).
+        fbq('track', 'PageView');
+      }
     </script>
     <!-- End Meta Pixel Code -->
     <script type="text/javascript">
@@ -54,15 +57,6 @@
     </script>
   </head>
   <body>
-    <!-- Meta Pixel noscript (must be in body — Vite disallows img in noscript in head) -->
-    <noscript
-      ><img
-        height="1"
-        width="1"
-        style="display:none"
-        src="https://www.facebook.com/tr?id=1787753252453228&ev=PageView&noscript=1"
-        alt=""
-    /></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

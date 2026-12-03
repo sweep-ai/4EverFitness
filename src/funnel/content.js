@@ -45,8 +45,7 @@ export const trainingCopy = {
   headlineHighlight: ['full training'],
   headlineUnderline: [],
   subhead:
-    'How busy Hispanic professionals lose the weight while still eating arroz, frijoles, and carne asada. Watch it all the way through, then apply below↓',
-  eligibilityTitle: 'Check Eligibility In 60 Seconds',
+    'How busy Hispanic professionals lose the weight while still eating arroz, frijoles, and carne asada. Watch it all the way through, then book your free consultation',
 };
 
 export const proofFaces = [

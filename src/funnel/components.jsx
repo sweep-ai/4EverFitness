@@ -143,12 +143,16 @@ export function PageHero({ headline, headlineHighlight, headlineUnderline, subhe
 
       {children}
 
-      <div className="page-hero-inner">
-        <div className="page-hero-copy">
-          <h1 className="page-hero-headline">{renderHeadline(headline, headlineHighlight, headlineUnderline)}</h1>
-          <p className="page-hero-subhead">{subhead}</p>
+      {(headline || subhead) && (
+        <div className="page-hero-inner">
+          <div className="page-hero-copy">
+            {headline ? (
+              <h1 className="page-hero-headline">{renderHeadline(headline, headlineHighlight, headlineUnderline)}</h1>
+            ) : null}
+            {subhead ? <p className="page-hero-subhead">{subhead}</p> : null}
+          </div>
         </div>
-      </div>
+      )}
 
       {mobilePhoto && (
         <div className="page-hero-mobile">
@@ -157,7 +161,7 @@ export function PageHero({ headline, headlineHighlight, headlineUnderline, subhe
             src={mobilePhoto}
             alt=""
             width={514}
-            height={960}
+            height={700}
             loading="eager"
             fetchPriority="high"
             decoding="async"

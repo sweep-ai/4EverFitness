@@ -12,18 +12,27 @@ function ensureScript(src, { module = false } = {}) {
 }
 
 /**
- * VSL player modelled on the Sneak-it-in funnel: the video starts muted on load and a
- * full-frame "Click to unmute" card asks for the first interaction. Unmuting restarts the
- * video from 0:00 with sound so nobody misses the hook.
+ * VSL player. The training video starts muted behind a "Click to unmute" card.
+ * The opt-in video (`startWithSound`) starts the embed with sound. If the browser
+ * blocks that, the card comes back so a click can start it with sound from 0:00.
  *
- * Callbacks: onPlay (first unmute), onHalf (50% watched), onComplete (end).
+ * Callbacks: onPlay (sound starts), onHalf (50% watched), onComplete (end).
  */
-export default function VslPlayer({ mediaId, aspect = 16 / 9, title, onPlay, onHalf, onComplete }) {
+export default function VslPlayer({
+  mediaId,
+  aspect = 16 / 9,
+  title,
+  startWithSound = false,
+  playOverlay = false,
+  onPlay,
+  onHalf,
+  onComplete,
+}) {
   const videoRef = useRef(null);
   const firedRef = useRef({ play: false, half: false, end: false });
   const callbacks = useRef({ onPlay, onHalf, onComplete });
   callbacks.current = { onPlay, onHalf, onComplete };
-  const [muted, setMuted] = useState(true);
+  const [needsUnmute, setNeedsUnmute] = useState(!startWithSound);
 
   useEffect(() => {
     if (!mediaId) return undefined;
@@ -36,17 +45,57 @@ export default function VslPlayer({ mediaId, aspect = 16 / 9, title, onPlay, onH
       id: mediaId,
       options: {
         autoPlay: true,
-        muted: true,
-        silentAutoPlay: 'allow',
+        muted: !startWithSound,
+        silentAutoPlay: startWithSound ? false : 'allow',
+        volume: 1,
         playsinline: true,
         endVideoBehavior: 'default',
       },
       onReady(video) {
         if (cancelled) return;
         videoRef.current = video;
-        video.mute();
-        const result = video.play();
-        if (result && typeof result.catch === 'function') result.catch(() => {});
+
+        const playAudible = () => {
+          video.time(0);
+          video.unmute();
+          if (typeof video.volume === 'function') video.volume(1);
+          return video.play();
+        };
+
+        const markPlaying = () => {
+          const stillMuted = typeof video.isMuted === 'function' && video.isMuted();
+          if (stillMuted) return false;
+          setNeedsUnmute(false);
+          if (!firedRef.current.play) {
+            firedRef.current.play = true;
+            callbacks.current.onPlay?.();
+          }
+          return true;
+        };
+
+        const playMuted = () => {
+          setNeedsUnmute(true);
+          video.mute();
+          const result = video.play();
+          if (result && typeof result.catch === 'function') result.catch(() => {});
+        };
+
+        if (startWithSound) {
+          const result = playAudible();
+          if (result && typeof result.then === 'function') {
+            result
+              .then(() => {
+                if (!markPlaying()) playMuted();
+              })
+              .catch(() => playMuted());
+          } else if (!markPlaying()) {
+            playMuted();
+          }
+        } else {
+          video.mute();
+          const result = video.play();
+          if (result && typeof result.catch === 'function') result.catch(() => {});
+        }
 
         video.bind('percentwatchedchanged', (percent) => {
           if (!firedRef.current.half && percent >= 0.5) {
@@ -59,7 +108,7 @@ export default function VslPlayer({ mediaId, aspect = 16 / 9, title, onPlay, onH
           firedRef.current.end = true;
           callbacks.current.onComplete?.();
         });
-        video.bind('unmute', () => setMuted(false));
+        video.bind('unmute', () => setNeedsUnmute(false));
       },
     };
     window._wq.push(entry);
@@ -68,14 +117,26 @@ export default function VslPlayer({ mediaId, aspect = 16 / 9, title, onPlay, onH
       cancelled = true;
       window._wq.push({ revoke: entry });
     };
-  }, [mediaId]);
+  }, [mediaId, startWithSound]);
 
   function handleUnmute() {
     const video = videoRef.current;
-    setMuted(false);
+    setNeedsUnmute(false);
     if (!firedRef.current.play) {
       firedRef.current.play = true;
       callbacks.current.onPlay?.();
+    }
+    const el = document.querySelector(`wistia-player[media-id="${mediaId}"]`);
+    if (el) {
+      el.muted = false;
+      el.removeAttribute('muted');
+      try {
+        el.currentTime = 0;
+      } catch {
+        /* seek can throw before the media is ready */
+      }
+      const played = el.play?.();
+      if (played && typeof played.catch === 'function') played.catch(() => {});
     }
     if (!video) return;
     video.time(0);
@@ -106,9 +167,20 @@ export default function VslPlayer({ mediaId, aspect = 16 / 9, title, onPlay, onH
         <style>
           {`wistia-player[media-id='${mediaId}']:not(:defined){background:center/contain no-repeat url('https://fast.wistia.com/embed/medias/${mediaId}/swatch');display:block;filter:blur(5px);padding-top:${paddingTop};}`}
         </style>
-        <wistia-player media-id={mediaId} aspect={String(aspect)} muted="" autoplay="" playsinline="" />
-        {muted && (
-          <button type="button" className="vsl-player-unmute" onClick={handleUnmute} aria-label="Unmute video">
+        <wistia-player
+          media-id={mediaId}
+          aspect={String(aspect)}
+          autoplay=""
+          playsinline=""
+          {...(startWithSound ? {} : { muted: '' })}
+        />
+        {needsUnmute && (
+          <button
+            type="button"
+            className={`vsl-player-unmute${playOverlay ? ' vsl-player-unmute--solid' : ''}`}
+            onClick={handleUnmute}
+            aria-label={playOverlay ? 'Play video' : 'Unmute video'}
+          >
             <span className="vsl-player-unmute-card">
               <svg className="vsl-player-unmute-icon" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
                 <path
@@ -117,8 +189,14 @@ export default function VslPlayer({ mediaId, aspect = 16 / 9, title, onPlay, onH
                 />
               </svg>
               <span className="vsl-player-unmute-copy">
-                <span>Your Video Is Playing</span>
-                <span>Click To Unmute</span>
+                {playOverlay ? (
+                  <span>Click to play video</span>
+                ) : (
+                  <>
+                    <span>Your Video Is Playing</span>
+                    <span>Click To Unmute</span>
+                  </>
+                )}
               </span>
             </span>
           </button>
