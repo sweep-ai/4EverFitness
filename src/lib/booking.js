@@ -5,11 +5,20 @@ import { getSessionId, getVisitorId, trackEvent } from './sweep';
 export const BOOKING_VIEW = import.meta.env.VITE_EVT_BOOKING_VIEW || 'booking_page_view';
 export const SCHEDULE_EVENT = import.meta.env.VITE_EVT_SCHEDULE || 'call_scheduled';
 
+/**
+ * Meta event_id for a booking made in the Typeform. The Typeform webhook sends
+ * the same Schedule from the server with this id, so Meta counts one booking
+ * even when only one side gets through (tab closed, pixel blocked).
+ */
+export function typeformScheduleEventId(responseId) {
+  return responseId ? `schedule_${responseId}` : undefined;
+}
+
 /** Sweep `call_scheduled` + Meta Schedule (pixel + CAPI) once Calendly confirms a booking. */
-export function recordCallScheduled(pageId, extra = {}) {
+export function recordCallScheduled(pageId, extra = {}, { eventId } = {}) {
   const sessionId = getSessionId();
   const applicant = getApplicant();
-  const scheduleEventId = setScheduleEventId();
+  const scheduleEventId = setScheduleEventId(eventId);
   trackEvent(
     SCHEDULE_EVENT,
     {

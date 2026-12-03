@@ -1,3 +1,4 @@
+import { buildCapiEvent, buildUserData, sendCapiEvents } from './lib/capi.js';
 import { tagPaidApplication } from './lib/funnel-submit.js';
 import { parseTypeformWebhook, TYPEFORM_FORM_ID, verifyTypeformSignature } from './lib/typeform.js';
 
@@ -14,6 +15,11 @@ import { parseTypeformWebhook, TYPEFORM_FORM_ID, verifyTypeformSignature } from 
  * contact and the "trigger: paid application completed" tag, which starts the
  * "1. Application Submitted -> Update Pipeline" workflow. Partial responses
  * don't. Booking tags stay with Typeform's Zapier integration.
+ *
+ * Meta: a booked response from our embed (has `visitor_id`) sends Schedule
+ * through the Conversions API with event_id `schedule_<response token>`, the
+ * same id the browser uses (src/lib/booking.js), so Meta keeps one. This is the
+ * backup for leads who book and close the tab before the browser fires.
  */
 
 function send(res, status, body) {
@@ -98,13 +104,56 @@ export default async function handler(req, res) {
     }
   }
 
+  // Last and never a retry: a non-2xx here would make Typeform resend, and the
+  // GHL tag above would restart its workflow.
+  const meta = await sendScheduleEvent(lead, env).catch((err) => ({ ok: false, error: err.message }));
+  if (meta && !meta.ok) console.error('[typeform-webhook] Meta Schedule failed', meta.status, meta.error);
+
   send(res, 200, {
     ok: true,
     outcome: lead.outcome,
     partial: lead.partial,
     sweep: lead.visitorId ? 'sent' : 'skipped: not from the VSL funnel',
     ghl: ghl.ok ? 'tagged' : ghl.skipped || `failed: ${ghl.tag?.error || ghl.error}`,
+    meta: meta ? (meta.ok ? meta.skipped || 'sent' : `failed: ${meta.error}`) : 'skipped',
   });
+}
+
+const SITE_URL = 'https://4everfitness-one.vercel.app';
+
+/** Same id as the browser's Schedule for this response (src/lib/booking.js). */
+export function scheduleEventId(responseId) {
+  return responseId ? `schedule_${responseId}` : undefined;
+}
+
+function splitName(fullName) {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  return { first_name: parts[0] || '', last_name: parts.slice(1).join(' ') };
+}
+
+/** Booked response from our embed → Meta Schedule (CAPI), deduped with the browser. */
+export async function sendScheduleEvent(lead, env) {
+  if (lead.partial || lead.outcome !== 'qualified_booked' || !lead.visitorId) return null;
+  const eventId = scheduleEventId(lead.responseId);
+  if (!eventId) return { ok: false, error: 'No response id for the event id' };
+
+  const submittedMs = Date.parse(lead.submittedAt) || Date.now();
+  const userData = buildUserData({
+    email: lead.email,
+    phone: lead.phone,
+    ...splitName(lead.name),
+    visitor_id: lead.visitorId,
+    ...(lead.fbclid ? { fbc: `fb.1.${submittedMs}.${lead.fbclid}` } : {}),
+  });
+  const event = buildCapiEvent({
+    eventName: 'Schedule',
+    eventId,
+    eventTime: Math.floor(submittedMs / 1000),
+    eventSourceUrl: `${(env.PUBLIC_SITE_URL || SITE_URL).replace(/\/$/, '')}/training`,
+    userData,
+    customData: { content_name: 'Strategy call booked' },
+  });
+  return sendCapiEvents(env, [event]);
 }
 
 async function sendToSweep(lead, env) {
