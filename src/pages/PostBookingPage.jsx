@@ -7,21 +7,24 @@ import { trackEvent } from '../lib/sweep';
 const POST_BOOKING_VIEW = import.meta.env.VITE_EVT_POST_BOOKING_VIEW || 'post_booking_page_view';
 const CONFIRM_PHONE = '+14074263304';
 const CONFIRM_PHONE_LABEL = '+1 (407) 426-3304';
-const EXCLUSIVE_URL = 'https://www.youtube.com/watch?v=-b4aXDAH5wk';
+const CONFIRM_MESSAGE = "Hi, I'm locking in my call";
+// `?&body=` is read by both iOS (`&body`) and Android (`?body`) Messages apps.
+const CONFIRM_SMS_HREF = `sms:${CONFIRM_PHONE}?&body=${encodeURIComponent(CONFIRM_MESSAGE)}`;
+const CONFIRM_CLICK = import.meta.env.VITE_EVT_CONFIRM_TEXT || 'confirm_call_text_click';
 const TOTAL_STEPS = 5;
 
 const GALLERY = [
   {
     type: 'photo',
     name: 'Ili',
-    src: '/transformations/Ili.jpg',
+    src: '/transformations/Ili.webp',
     copy: 'Lost 30lbs in only 12 weeks while working 12 hour shifts',
   },
   { type: 'video', name: 'Jose', mediaId: 'wt50jhe7m0' },
   {
     type: 'photo',
     name: 'Wendy',
-    src: '/transformations/Wendy.jpg',
+    src: '/transformations/Wendy.webp',
     copy: 'Lost 40+lbs in 24 weeks while working as a lawyer, mother, and business owner',
   },
   { type: 'video', name: 'Armando', mediaId: 'ognd5z9jdn' },
@@ -42,14 +45,14 @@ const GALLERY = [
   {
     type: 'photo',
     name: 'Ashley',
-    src: '/transformations/Testimonials/Grey Minimalist Before After Beauty Instagram Post.jpeg',
+    src: '/transformations/Testimonials/t-ashley.webp',
     copy: '20lbs in 12 weeks',
   },
   { type: 'video', name: 'Julian', mediaId: 'tll6v2b9vr' },
   {
     type: 'photo',
     name: 'Maria',
-    src: '/transformations/Testimonials/8758D3B6-D79D-4AA6-9AF4-4C7DC66B62CF.JPG',
+    src: '/transformations/Testimonials/t-maria.webp',
     copy: '10lbs down in her first month',
   },
   { type: 'video', name: 'Carlos', mediaId: 'njeeh82o3b' },
@@ -164,25 +167,24 @@ export default function PostBookingPage() {
 
         <section className="post-hero" aria-label="Post-booking video">
           <div className="post-hero-inner">
-            <p className="post-hero-title">Watch this first</p>
-            <p className="post-hero-cta">Tap play if it doesn&apos;t start on its own</p>
-            <WistiaPlayer mediaId="7m8vunggxk" aspect={1.7777777777777777} autoplay />
+            <WistiaPlayer mediaId="gki7fq20ae" aspect={0.5625} autoplay />
           </div>
         </section>
 
         <Step n={1} title="Confirm your call">
-          <p className="step-lead">
-            You will receive a call or text message from{' '}
-            <a className="confirm-phone" href={`tel:${CONFIRM_PHONE}`}>
-              {CONFIRM_PHONE_LABEL}
-            </a>{' '}
-            within the <strong>next 24 hours</strong> to <strong>confirm your call</strong>.
+          <p className="confirm-text-instructions">
+            Click the button below, it will send us a text to confirm your call
           </p>
-          <a className="guide-card phone-card" href={`tel:${CONFIRM_PHONE}`}>
-            <span className="phone-card-label">Save this number</span>
-            <span className="phone-card-number">{CONFIRM_PHONE_LABEL}</span>
-            <span className="phone-card-hint">Call or text — tap to save</span>
+          <a
+            className="confirm-text-btn"
+            href={CONFIRM_SMS_HREF}
+            onClick={() => trackEvent(CONFIRM_CLICK, { page_id: 'post-booking' })}
+          >
+            Confirm your call
           </a>
+          <p className="step-caption">
+            Button not opening your texts? Text &ldquo;{CONFIRM_MESSAGE}&rdquo; to {CONFIRM_PHONE_LABEL}.
+          </p>
           <p className="step-caption step-caption-alert">
             If we cannot confirm your call, the call may be cancelled because availability is limited.
           </p>
@@ -240,15 +242,6 @@ export default function PostBookingPage() {
             )}
           </div>
         </Step>
-
-        <section className="post-step bonus-block">
-          <p className="step-badge">Bonus</p>
-          <h2 className="step-headline">Watch my exclusive content to get an inside look at the 4EVERFIT Program</h2>
-          <p className="step-lead">Tap the thumbnail to open the video in a new window.</p>
-          <a className="exclusive-thumb" href={EXCLUSIVE_URL} target="_blank" rel="noopener noreferrer">
-            <img src="/6a0a254b2e98e28fa16f6ca1.webp" alt="Exclusive 4EVERFIT Program transformation preview" />
-          </a>
-        </section>
       </main>
       <Footer />
     </>

@@ -72,17 +72,17 @@ export const menTestimonials = [
 ];
 
 export const womenTestimonials = [
-  { src: '/transformations/Ili.jpg', name: 'Ili', stat: 'Lost 30 lbs in 12 weeks' },
-  { src: '/transformations/Wendy.jpg', name: 'Wendy (My Mom)', stat: 'Lost 40+ lbs in 24 weeks' },
+  { src: '/transformations/Ili.webp', name: 'Ili', stat: 'Lost 30 lbs in 12 weeks' },
+  { src: '/transformations/Wendy.webp', name: 'Wendy (My Mom)', stat: 'Lost 40+ lbs in 24 weeks' },
   { src: `${TESTIMONIALS}/t-img-3479.webp`, name: 'Carolina', stat: 'Lost 10+ lbs in 4 weeks' },
   { src: `${TESTIMONIALS}/t-dbe6.webp`, name: 'Adriana', stat: 'Lost 20 lbs in 12 weeks' },
   {
-    src: `${TESTIMONIALS}/Grey Minimalist Before After Beauty Instagram Post.jpeg`,
+    src: `${TESTIMONIALS}/t-ashley.webp`,
     name: 'Ashley',
     stat: 'Lost 20 lbs in 12 weeks',
   },
   {
-    src: `${TESTIMONIALS}/8758D3B6-D79D-4AA6-9AF4-4C7DC66B62CF.JPG`,
+    src: `${TESTIMONIALS}/t-maria.webp`,
     name: 'Maria',
     stat: 'Lost 10 lbs in her first month',
   },

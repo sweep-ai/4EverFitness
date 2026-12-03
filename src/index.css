@@ -716,22 +716,6 @@ select {
   text-align: center;
 }
 
-.post-hero-title {
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 0.78rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #8a8a8a;
-  margin: 0 0 0.35rem;
-}
-
-.post-hero-cta {
-  font-size: 0.92rem;
-  color: #d4d4d4;
-  margin: 0 0 0.95rem;
-}
-
 .post-hero .wistia-wrap {
   border-radius: 14px;
   box-shadow: 0 0 0 1px var(--border);
@@ -798,17 +782,49 @@ wistia-player {
   font-weight: 700;
 }
 
-.confirm-phone {
-  color: var(--red);
-  font-weight: 700;
-  white-space: nowrap;
-  text-decoration: none;
+.post-hero .wistia-wrap--portrait {
+  max-width: 340px;
+  margin: 0 auto;
 }
 
-.confirm-phone:hover {
-  color: var(--red-hover);
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
+.confirm-text-instructions {
+  font-weight: 700;
+  font-size: 0.98rem;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+  text-transform: uppercase;
+  color: #fff;
+  margin: 0 auto 1.25rem;
+  max-width: 26rem;
+}
+
+.confirm-text-btn {
+  display: block;
+  width: 100%;
+  padding: 1.15rem 1.5rem;
+  border: 3px solid var(--red);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--red);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.3rem, 5.4vw, 1.6rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  box-shadow: 0 10px 34px rgba(185, 28, 28, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.confirm-text-btn:hover,
+.confirm-text-btn:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 40px rgba(220, 38, 38, 0.6);
+}
+
+.confirm-text-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
 }
 
 .guide-figure {
@@ -833,31 +849,6 @@ wistia-player {
 
 .guide-card-roomy {
   padding: 1.7rem 1.35rem;
-}
-
-.phone-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  text-decoration: none;
-  margin: 0 auto 1.15rem;
-  padding: 1.55rem 1.25rem 1.4rem;
-}
-
-.phone-card-label,
-.phone-card-hint {
-  color: #5f6368;
-  font-size: 0.82rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.phone-card-number {
-  color: #202124;
-  font-family: var(--font-display);
-  font-size: clamp(1.45rem, 5vw, 1.8rem);
-  letter-spacing: 0.04em;
-  line-height: 1.1;
 }
 
 .step-caption {
@@ -972,28 +963,6 @@ wistia-player {
   font-size: 0.88rem;
   line-height: 1.4;
   text-align: center;
-}
-
-.bonus-block {
-  text-align: center;
-}
-
-.exclusive-thumb {
-  display: block;
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  line-height: 0;
-}
-
-.exclusive-thumb img {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.exclusive-thumb:hover {
-  border-color: #d4d4d4;
 }
 
 @media (max-width: 480px) {
