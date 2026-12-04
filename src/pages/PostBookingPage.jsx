@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import Footer from '../components/Footer.jsx';
 import Header from '../components/Header.jsx';
 import WistiaPlayer from '../components/WistiaPlayer.jsx';
-import { trackEvent } from '../lib/sweep';
+import { trackEventOnce } from '../lib/sweep';
 
 const POST_BOOKING_VIEW = import.meta.env.VITE_EVT_POST_BOOKING_VIEW || 'post_booking_page_view';
 const CONFIRM_PHONE = '+14074263304';
@@ -132,7 +132,7 @@ export default function PostBookingPage() {
   useEffect(() => {
     // Meta Schedule fires once, when Calendly confirms the booking (lib/booking.js),
     // so revisiting or sharing this page never counts as another booking.
-    trackEvent(POST_BOOKING_VIEW, { page_id: 'post-booking' });
+    trackEventOnce(POST_BOOKING_VIEW, { page_id: 'post-booking' });
 
     const robots = document.querySelector('meta[name="robots"]');
     const previous = robots?.getAttribute('content') ?? '';
@@ -178,7 +178,7 @@ export default function PostBookingPage() {
           <a
             className="confirm-text-btn"
             href={CONFIRM_SMS_HREF}
-            onClick={() => trackEvent(CONFIRM_CLICK, { page_id: 'post-booking' })}
+            onClick={() => trackEventOnce(CONFIRM_CLICK, { page_id: 'post-booking' })}
           >
             Confirm your call
           </a>

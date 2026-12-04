@@ -1,6 +1,8 @@
 const PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID || '1787753252453228';
 const LEAD_KEY = 'meta_event_lead';
 const SCHEDULE_KEY = 'meta_event_schedule';
+const APPLICATION_KEY = 'meta_event_application';
+const PIXEL_SENT_KEY = 'meta_pixel_sent';
 const SENT_KEY = 'meta_capi_sent';
 const inflight = new Set();
 
@@ -57,6 +59,15 @@ export function getScheduleEventId() {
   return readStorage(SCHEDULE_KEY);
 }
 
+/** This session's id for an event: the stored one, or a new one stored for next time. */
+export function sessionEventId(key, prefix) {
+  return readStorage(key) || persistEventId(key, generateEventId(prefix));
+}
+
+export function getApplicationEventId() {
+  return sessionEventId(APPLICATION_KEY, 'application');
+}
+
 export function setLeadEventId(eventId) {
   return persistEventId(LEAD_KEY, eventId || generateEventId('lead'));
 }
@@ -93,6 +104,26 @@ function markSent(eventName, eventId) {
 export function trackPixel(eventName, params = {}, eventId) {
   if (typeof window === 'undefined' || typeof window.fbq !== 'function' || !eventId) return;
   window.fbq('track', eventName, params, { eventID: eventId });
+}
+
+/**
+ * Browser pixel event, sent once per event id: a resubmit or a remounted form
+ * reuses the session's id and doesn't fire the pixel again.
+ */
+export function trackPixelOnce(eventName, params = {}, eventId) {
+  if (!eventId) return false;
+  const key = stamp(eventName, eventId);
+  let sent = [];
+  try {
+    sent = JSON.parse(readStorage(PIXEL_SENT_KEY) || '[]');
+  } catch {
+    sent = [];
+  }
+  if (sent.includes(key)) return false;
+  if (typeof window === 'undefined' || typeof window.fbq !== 'function') return false;
+  trackPixel(eventName, params, eventId);
+  writeStorage(PIXEL_SENT_KEY, JSON.stringify([...sent, key].slice(-40)));
+  return true;
 }
 
 export function capiBrowserContext(extra = {}) {
@@ -133,7 +164,7 @@ export async function sendCapi(payload) {
 
 export function dualFire(eventName, { eventId, pixelParams, skipPixel, ...capiFields } = {}) {
   const id = eventId || generateEventId(eventName.toLowerCase());
-  if (!skipPixel) trackPixel(eventName, pixelParams || {}, id);
+  if (!skipPixel) trackPixelOnce(eventName, pixelParams || {}, id);
   void sendCapi({ eventName, eventId: id, ...capiFields });
   return id;
 }

@@ -5,14 +5,14 @@ import Footer from '../components/Footer.jsx';
 import Header from '../components/Header.jsx';
 import ScrollingBanner from '../components/ScrollingBanner.jsx';
 import { BOOKING_VIEW, recordCallScheduled } from '../lib/booking';
-import { trackEvent } from '../lib/sweep';
+import { trackEventOnce } from '../lib/sweep';
 
 export default function BookingPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
     // Lead now fires on the opt-in (stage 1); the booking page only tracks the view.
-    trackEvent(BOOKING_VIEW, { page_id: 'booking' });
+    trackEventOnce(BOOKING_VIEW, { page_id: 'booking' });
   }, []);
 
   const handleScheduled = useCallback(() => {
