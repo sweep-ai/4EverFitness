@@ -134,6 +134,36 @@ export function trackEvent(eventName, metadata = {}, idempotencyKey) {
   })();
 }
 
+const ONCE_KEY = 'sweep_events_once';
+
+function readOnce() {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(ONCE_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Funnel-step event, counted once per session: a reload, a revisit or a
+ * remounted component doesn't log it again. Skipped in the browser when it
+ * already went out this session, and the idempotency key dedupes it in Sweep
+ * if storage is blocked. Returns false when it was skipped.
+ */
+export function trackEventOnce(eventName, metadata = {}, scope = '') {
+  const key = `${FUNNEL_ID}_${eventName}_${getSessionId()}${scope ? `_${scope}` : ''}`;
+  const sent = readOnce();
+  if (sent.includes(key)) return false;
+  try {
+    sessionStorage.setItem(ONCE_KEY, JSON.stringify([...sent, key].slice(-60)));
+  } catch {
+    /* storage blocked: the idempotency key still dedupes in Sweep */
+  }
+  trackEvent(eventName, metadata, key);
+  return true;
+}
+
 /*
  * Lead posts run one at a time. Sweep dedupes leads by email/phone with a lookup
  * then insert and no unique constraint, so two posts for the same person in

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { captureApplicantFromUrl } from '../lib/applicant';
-import { drainQueue, trackEvent } from '../lib/sweep';
+import { drainQueue, trackEventOnce } from '../lib/sweep';
 import TypeformApplication from './TypeformApplication.jsx';
 import {
   ClientStories,
@@ -35,7 +35,7 @@ const APPLY_TARGET = 'application-form';
 
 function useFunnelPageView(eventName, pageId, title) {
   useEffect(() => {
-    trackEvent(eventName, { page_id: pageId });
+    trackEventOnce(eventName, { page_id: pageId });
     void drainQueue();
     if (title) document.title = title;
   }, [eventName, pageId, title]);
@@ -128,7 +128,7 @@ export function OptInPage() {
           <VslPlayer
             {...videos.preVsl}
             startWithSound
-            onPlay={() => trackEvent(EVENTS.preVslPlay, { page_id: 'optin', video: 'pre_vsl' })}
+            onPlay={() => trackEventOnce(EVENTS.preVslPlay, { page_id: 'optin', video: 'pre_vsl' })}
           />
           <OptInForm />
         </div>
@@ -161,9 +161,9 @@ export function TrainingPage() {
             <VslPlayer
               {...videos.mainVsl}
               playOverlay
-              onPlay={() => trackEvent(EVENTS.vslPlay, { page_id: 'training', video: 'main_vsl' })}
-              onHalf={() => trackEvent(EVENTS.vsl50, { page_id: 'training', video: 'main_vsl' })}
-              onComplete={() => trackEvent(EVENTS.vslComplete, { page_id: 'training', video: 'main_vsl' })}
+              onPlay={() => trackEventOnce(EVENTS.vslPlay, { page_id: 'training', video: 'main_vsl' })}
+              onHalf={() => trackEventOnce(EVENTS.vsl50, { page_id: 'training', video: 'main_vsl' })}
+              onComplete={() => trackEventOnce(EVENTS.vslComplete, { page_id: 'training', video: 'main_vsl' })}
             />
             <p className="page-hero-subhead page-hero-video-subhead">{trainingCopy.subhead}</p>
           </div>

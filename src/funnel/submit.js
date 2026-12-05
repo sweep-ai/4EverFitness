@@ -1,6 +1,6 @@
 import { saveApplicant } from '../lib/applicant';
-import { capiBrowserContext, generateEventId, PIXEL_ID, persistEventId, trackPixel, LEAD_KEY } from '../lib/meta';
-import { FUNNEL_ID, getSessionId, getVisitorId, submitLead, trackEvent } from '../lib/sweep';
+import { capiBrowserContext, getApplicationEventId, LEAD_KEY, PIXEL_ID, sessionEventId, trackPixelOnce } from '../lib/meta';
+import { FUNNEL_ID, getSessionId, getVisitorId, submitLead, trackEvent, trackEventOnce } from '../lib/sweep';
 import { EVENTS, FORM_IDS } from './config';
 
 function withTimeout(promise, ms) {
@@ -46,12 +46,13 @@ export async function submitOptIn(contact) {
 
   saveApplicant(contact);
 
-  const idempotencyKey = `${FUNNEL_ID}_${EVENTS.optInSubmit}_${sessionId}_${FORM_IDS.optIn}`;
-  trackEvent(EVENTS.optInSubmit, { form_id: FORM_IDS.optIn, ...contact, contact }, idempotencyKey);
+  trackEventOnce(EVENTS.optInSubmit, { form_id: FORM_IDS.optIn, ...contact, contact }, FORM_IDS.optIn);
 
-  const leadEventId = persistEventId(LEAD_KEY, generateEventId('lead'));
+  // One Lead per session: a second submit (back button, edited details) reuses
+  // the id, so the pixel doesn't fire again and Meta dedupes the server copy.
+  const leadEventId = sessionEventId(LEAD_KEY, 'lead');
   advancedMatching(contact);
-  trackPixel('Lead', { content_name: 'VSL opt-in' }, leadEventId);
+  trackPixelOnce('Lead', { content_name: 'VSL opt-in' }, leadEventId);
 
   const work = Promise.all([
     submitLead({
@@ -85,19 +86,18 @@ export async function submitApplication(contact, answers, { qualified }) {
   const visitorId = getVisitorId();
   saveApplicant(contact);
 
-  const idempotencyKey = `${FUNNEL_ID}_${EVENTS.applicationSubmit}_${sessionId}_${FORM_IDS.application}`;
-
   let applicationEventId;
   if (qualified) {
     // Disqualified leads already logged quiz_disqualified at the question they failed.
-    trackEvent(
+    trackEventOnce(
       EVENTS.applicationSubmit,
       { form_id: FORM_IDS.application, ...contact, contact, quiz_answers: answers },
-      idempotencyKey
+      FORM_IDS.application
     );
-    applicationEventId = generateEventId('application');
+    // Same id for the session, so a reload of /training can't count a second application.
+    applicationEventId = getApplicationEventId();
     advancedMatching(contact);
-    trackPixel('SubmitApplication', { content_name: 'VSL application' }, applicationEventId);
+    trackPixelOnce('SubmitApplication', { content_name: 'VSL application' }, applicationEventId);
   }
 
   const work = Promise.all([

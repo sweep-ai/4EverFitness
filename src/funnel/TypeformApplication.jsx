@@ -4,8 +4,8 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { captureApplicantFromUrl, isCompleteApplicant } from '../lib/applicant';
 import { recordCallScheduled, typeformScheduleEventId } from '../lib/booking';
-import { getSessionId, getVisitorId, trackEvent } from '../lib/sweep';
-import { EVENTS, STEP_EVENTS, TYPEFORM } from './config';
+import { getSessionId, getVisitorId, trackEventOnce } from '../lib/sweep';
+import { EVENTS, FORM_IDS, STEP_EVENTS, TYPEFORM } from './config';
 import { submitApplication } from './submit';
 
 /**
@@ -35,12 +35,19 @@ export default function TypeformApplication() {
     let reachedBooking = false;
     let applicationSent = false;
 
-    // Fire the Sweep step event for the screening question that was just answered.
+    // Fire the Sweep step event for the screening question that was just answered,
+    // once per session (going back and forward in the form doesn't count it again).
     function trackAnswered(questionRef) {
       const index = TYPEFORM.screeningRefs.indexOf(questionRef);
       if (index === -1 || !STEP_EVENTS[index]) return index;
-      trackEvent(STEP_EVENTS[index], { step: index + 1, question_id: questionRef, source: 'typeform' });
+      trackEventOnce(STEP_EVENTS[index], { step: index + 1, question_id: questionRef, source: 'typeform' });
       return index;
+    }
+
+    // Position in the form: the 5 screening questions first, everything after them later.
+    function formOrder(ref) {
+      const index = TYPEFORM.screeningRefs.indexOf(ref);
+      return index === -1 ? TYPEFORM.screeningRefs.length : index;
     }
 
     function sendApplication(qualified) {
@@ -50,7 +57,7 @@ export default function TypeformApplication() {
         void submitApplication(contact, { source: 'typeform' }, { qualified });
       } else if (qualified) {
         // No opt-in contact to match in GHL; Typeform's own integration has it.
-        trackEvent(EVENTS.applicationSubmit, { form_id: TYPEFORM.formId, source: 'typeform' });
+        trackEventOnce(EVENTS.applicationSubmit, { form_id: TYPEFORM.formId, source: 'typeform' }, FORM_IDS.application);
       }
     }
 
@@ -84,7 +91,9 @@ export default function TypeformApplication() {
         // The first question may not report a change on load.
         const firstRef = TYPEFORM.screeningRefs[0];
         const previous = currentRef ?? (ref !== firstRef ? firstRef : null);
-        if (previous) trackAnswered(previous);
+        // Only a forward move means the previous question was answered; the back
+        // arrow lands on an earlier question and answers nothing.
+        if (previous && formOrder(ref) > formOrder(previous)) trackAnswered(previous);
         currentRef = ref;
         if (TYPEFORM.bookingRefs.includes(ref) && !reachedBooking) {
           reachedBooking = true;
@@ -103,7 +112,7 @@ export default function TypeformApplication() {
         }
         const answered = currentRef ?? TYPEFORM.screeningRefs[0];
         const index = trackAnswered(answered);
-        trackEvent(EVENTS.disqualified, {
+        trackEventOnce(EVENTS.disqualified, {
           step: index + 1,
           question_id: answered,
           source: 'typeform',
